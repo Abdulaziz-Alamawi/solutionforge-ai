@@ -2,6 +2,7 @@
 import argparse
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -85,6 +86,17 @@ def wait(url: str, name: str, timeout: int = 90) -> None:
     raise SystemExit(f"{name} did not become ready. See {data_dir() / 'logs' / (name + '.log')}.")
 
 
+def ipv6_available() -> bool:
+    if not socket.has_ipv6:
+        return False
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as sock:
+            sock.bind(("::1", 0))
+        return True
+    except OSError:
+        return False
+
+
 def start(production: bool = False) -> None:
     start_db()
     migrate()
@@ -107,6 +119,10 @@ def start(production: bool = False) -> None:
     launch("frontend", args, FRONTEND)
     wait("http://127.0.0.1:8000/api/v1/health/ready", "backend")
     wait("http://127.0.0.1:3000/login", "frontend")
+    if ipv6_available():
+        launch("localhost-ipv6", [python_path(), str(ROOT / "scripts" / "localhost_ipv6.py")], ROOT)
+        wait("http://[::1]:3000/login", "localhost-ipv6", timeout=15)
+    wait("http://localhost:3000/login", "frontend")
     print("Open http://localhost:3000")
 
 
@@ -127,6 +143,7 @@ def stop_process(name: str) -> None:
 
 
 def stop(database: bool = False) -> None:
+    stop_process("localhost-ipv6")
     stop_process("frontend")
     stop_process("backend")
     if database:
@@ -146,5 +163,5 @@ if __name__ == "__main__":
     elif args.action == "migrate":
         migrate()
     else:
-        for service in ("backend", "frontend"):
+        for service in ("backend", "frontend", "localhost-ipv6"):
             print(f"{service}: {'running' if running(service) else 'stopped'}")
