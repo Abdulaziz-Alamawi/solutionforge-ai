@@ -151,7 +151,7 @@ def test_document_formats(user, project, kind):
     assert user.get(f"/api/v1/documents/{doc['id']}/download").content == content
     search = user.post("/api/v1/knowledge/search", json={"project_id": project["id"], "query": "server"})
     assert search.status_code == 200, search.text
-    assert search.json()["items"]
+    assert any(item["document_id"] == doc["id"] for item in search.json()["items"])
 
 
 def test_invalid_documents(user, project):

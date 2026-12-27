@@ -22,6 +22,19 @@ def terms(text: str) -> list[str]:
     return [t for t in re.findall(r"\w+", text.lower()) if len(t) > 1 and t not in STOPWORDS]
 
 
+def lexical_term(term: str) -> str:
+    """Match common English singular and plural forms."""
+    if not term.isascii() or not term.isalpha():
+        return term
+    if len(term) > 4 and term.endswith("ies"):
+        return term[:-3] + "y"
+    if len(term) > 4 and term.endswith(("ches", "shes", "sses", "xes", "zes")):
+        return term[:-2]
+    if len(term) > 3 and term.endswith("s") and not term.endswith(("ss", "us", "is")):
+        return term[:-1]
+    return term
+
+
 def scope_query(project: Project):
     return select(DocumentChunk).where(
         DocumentChunk.owner_id == project.owner_id,
@@ -129,6 +142,7 @@ def retrieve(
     document_id: str | None = None,
     query_vector: list[float] | None = None,
     embedding_model: str | None = None,
+    matching_only: bool = False,
 ) -> list[dict]:
     stmt = scope_query(project)
     if source_types:
@@ -136,7 +150,7 @@ def retrieve(
     if document_id:
         stmt = stmt.where(DocumentChunk.document_id == document_id)
 
-    query_terms = set(terms(query))
+    query_terms = {lexical_term(term) for term in terms(query)}
     candidates: dict[str, DocumentChunk] = {}
     vector_scores: dict[str, float] = {}
 
@@ -159,7 +173,7 @@ def retrieve(
             # PostgreSQL full-text search adds exact terminology matches.
             from sqlalchemy import text
 
-            safe_terms = [t for t in sorted(query_terms) if re.fullmatch(r"\w+", t)][:30]
+            safe_terms = [t for t in sorted(set(terms(query)) | query_terms) if re.fullmatch(r"\w+", t)][:30]
             if safe_terms:
                 tsquery = " | ".join(safe_terms)
                 lexical = stmt.where(
@@ -175,7 +189,7 @@ def retrieve(
 
     results = []
     for chunk in candidates.values():
-        counts = Counter(terms(chunk.content))
+        counts = Counter(lexical_term(term) for term in terms(chunk.content))
         if query_terms:
             overlap = sum(1 for term in query_terms if term in counts)
             lexical_score = overlap / len(query_terms)
@@ -185,6 +199,8 @@ def retrieve(
             score = 0.75 * vector_scores[chunk.id] + 0.25 * lexical_score
         else:
             score = lexical_score
+        if matching_only and lexical_score == 0:
+            continue
         results.append(chunk_result(chunk, score))
     results.sort(key=lambda r: (-r["score"], r["title"], r["chunk_id"]))
     return results[:limit]

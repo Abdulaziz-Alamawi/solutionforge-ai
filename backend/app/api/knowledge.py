@@ -48,6 +48,7 @@ def search(body: SearchRequest, user: User = Depends(current_user), db: Session 
         document_id=body.document_id,
         query_vector=vector,
         embedding_model=model,
+        matching_only=not body.semantic,
     )
     response = {"items": results, "mode": "hybrid" if body.semantic else "keyword"}
     if body.relevant_chunk_ids:

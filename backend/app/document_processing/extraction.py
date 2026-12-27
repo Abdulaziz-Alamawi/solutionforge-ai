@@ -198,6 +198,84 @@ def extract_pdf(content: bytes, result: Extraction) -> None:
             page.close()
 
 
+def docx_blocks(container):
+    """Yield paragraphs and tables, including those inside Word content controls."""
+    from docx.oxml.ns import qn
+
+    for element in container.iterchildren():
+        if element.tag == qn("w:sdt"):
+            content = element.find(qn("w:sdtContent"))
+            if content is not None:
+                yield from docx_blocks(content)
+        elif element.tag == qn("w:customXml"):
+            yield from docx_blocks(element)
+        else:
+            yield element
+
+
+def docx_paragraph_text(paragraph) -> str:
+    from docx.oxml.ns import qn
+
+    def inline(container) -> str:
+        parts = []
+        for element in container.iterchildren():
+            if element.tag in (qn("w:r"), qn("w:hyperlink")):
+                parts.append(element.text)
+                # Word stores text boxes inside drawing runs.
+                for box in element.iter(qn("w:txbxContent")):
+                    ancestors = list(box.iterancestors())
+                    if any(
+                        a.tag == "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+                        or a.tag == qn("w:txbxContent")
+                        for a in ancestors
+                    ):
+                        continue
+                    for block in docx_blocks(box):
+                        if block.tag == qn("w:p"):
+                            from docx.text.paragraph import Paragraph
+
+                            value = docx_paragraph_text(Paragraph(block, paragraph._parent))
+                            if value:
+                                parts.append("\n" + value)
+                        elif block.tag == qn("w:tbl"):
+                            from docx.table import Table
+
+                            rows = normalize_table(
+                                [[docx_cell_text(cell) for cell in row.cells] for row in Table(block, paragraph._parent).rows]
+                            )
+                            if rows:
+                                parts.append("\n" + table_text(rows))
+            elif element.tag in (qn("w:sdtContent"), qn("w:customXml"), qn("w:smartTag"), qn("w:ins")):
+                parts.append(inline(element))
+            elif element.tag == qn("w:sdt"):
+                content = element.find(qn("w:sdtContent"))
+                if content is not None:
+                    parts.append(inline(content))
+            elif element.tag == qn("w:fldSimple"):
+                parts.append(inline(element))
+        return "".join(parts)
+
+    return inline(paragraph._p)
+
+
+def docx_cell_text(cell) -> str:
+    from docx.oxml.ns import qn
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    parts = []
+    for element in docx_blocks(cell._tc):
+        if element.tag == qn("w:p"):
+            parts.append(docx_paragraph_text(Paragraph(element, cell)))
+        elif element.tag == qn("w:tbl"):
+            rows = normalize_table(
+                [[docx_cell_text(c) for c in row.cells] for row in Table(element, cell).rows]
+            )
+            if rows:
+                parts.append(table_text(rows))
+    return "\n".join(parts)
+
+
 def extract_docx(content: bytes, result: Extraction) -> None:
     from docx import Document
     from docx.oxml.ns import qn
@@ -219,10 +297,10 @@ def extract_docx(content: bytes, result: Extraction) -> None:
         current.content = "\n".join(parts).strip()
         result.pages.append(current)
 
-    for element in doc.element.body.iterchildren():
+    for element in docx_blocks(doc.element.body):
         if element.tag == qn("w:p"):
             paragraph = Paragraph(element, doc)
-            text = clean(paragraph.text)
+            text = clean(docx_paragraph_text(paragraph))
             is_heading = bool(paragraph.style and paragraph.style.name.startswith("Heading"))
             if is_heading and (parts or current.tables):
                 finish()
@@ -238,7 +316,7 @@ def extract_docx(content: bytes, result: Extraction) -> None:
                 parts = []
         elif element.tag == qn("w:tbl"):
             table = Table(element, doc)
-            rows = normalize_table([[cell.text for cell in row.cells] for row in table.rows])
+            rows = normalize_table([[docx_cell_text(cell) for cell in row.cells] for row in table.rows])
             if rows:
                 current.tables.append(rows)
                 parts.append(table_text(rows))
@@ -246,10 +324,17 @@ def extract_docx(content: bytes, result: Extraction) -> None:
     headers: list[str] = []
     for section in doc.sections:
         for part in (section.header, section.footer):
-            for paragraph in part.paragraphs:
-                text = clean(paragraph.text)
-                if text and text not in headers:
-                    headers.append(text)
+                for element in docx_blocks(part._element):
+                    if element.tag == qn("w:p"):
+                        text = clean(docx_paragraph_text(Paragraph(element, part)))
+                    elif element.tag == qn("w:tbl"):
+                        text = table_text(normalize_table(
+                            [[docx_cell_text(cell) for cell in row.cells] for row in Table(element, part).rows]
+                        ))
+                    else:
+                        continue
+                    if text and text not in headers:
+                        headers.append(text)
     if headers:
         result.pages.append(Page(len(result.pages) + 1, "Headers and footers", "\n".join(headers)))
     result.pages = [p for p in result.pages if p.content or p.tables]

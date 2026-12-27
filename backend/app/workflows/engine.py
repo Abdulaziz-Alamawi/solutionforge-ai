@@ -16,6 +16,7 @@ from app.core.logging import redact
 from app.database.base import new_id, utcnow
 from app.database.session import lock, session_scope
 from app.evaluation.rules import (
+    deduplicate_overlapping_requirements,
     filter_source_ids,
     ground_products,
     ground_requirements,
@@ -235,6 +236,7 @@ class WorkflowEngine:
                 result = output.model_dump(mode="json")
                 if agent == "rfp_analyst":
                     result = ground_requirements(result, selected_sources)
+                    result["requirements"] = deduplicate_overlapping_requirements(result["requirements"], selected_sources)
                 elif agent == "product_research":
                     result = ground_products(result, selected_sources)
                 elif agent == "quality_assurance":
@@ -373,6 +375,7 @@ class WorkflowEngine:
             for key in ("missing_information", "contradictions", "risks", "clarification_questions", "critical_decisions"):
                 combined[key] = list(dict.fromkeys(combined[key] + part[key]))
         combined["summary"] = "\n\n".join(summaries)
+        combined["requirements"] = deduplicate_overlapping_requirements(combined["requirements"], sources)
         for index, requirement in enumerate(combined["requirements"], 1):
             requirement["code"] = f"R-{index:03d}"
 

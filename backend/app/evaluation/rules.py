@@ -25,6 +25,59 @@ def ground_requirements(result: dict, sources: list[dict]) -> dict:
     return result
 
 
+def overlap_text(first: str, second: str) -> str:
+    """Return text repeated at the end of one chunk and the beginning of the next."""
+    for length in range(min(len(first), len(second), 1800), 0, -1):
+        if first.endswith(second[:length]):
+            return second[:length]
+    return ""
+
+
+def deduplicate_overlapping_requirements(requirements: list[dict], sources: list[dict]) -> list[dict]:
+    """Merge identical requirements extracted from overlapping chunks of the same source."""
+    overlaps: dict[frozenset, str] = {}
+    for first, second in zip(sources, sources[1:]):
+        if (
+            first.get("source_type") == second.get("source_type")
+            and first.get("source_id")
+            and first.get("source_id") == second.get("source_id")
+            and first.get("page_number") == second.get("page_number")
+        ):
+            repeated = normalize(overlap_text(first.get("content", ""), second.get("content", "")))
+            if repeated:
+                overlaps[frozenset((first["id"], second["id"]))] = repeated
+
+    if not overlaps:
+        return requirements
+
+    result: list[dict] = []
+    for requirement in requirements:
+        original = normalize(requirement.get("original_text", ""))
+        duplicate = None
+        if original and requirement.get("_grounded"):
+            for existing in result:
+                if not existing.get("_grounded"):
+                    continue
+                if any(
+                    normalize(existing.get(key, "")) != normalize(requirement.get(key, ""))
+                    for key in ("original_text", "description", "category", "priority")
+                ):
+                    continue
+                if any(
+                    original in overlaps.get(frozenset((a, b)), "")
+                    for a in existing.get("source_ids", [])
+                    for b in requirement.get("source_ids", [])
+                    if a != b
+                ):
+                    duplicate = existing
+                    break
+        if duplicate is not None:
+            duplicate["source_ids"] = list(dict.fromkeys(duplicate["source_ids"] + requirement["source_ids"]))
+        else:
+            result.append(requirement)
+    return result
+
+
 def ground_products(result: dict, sources: list[dict]) -> dict:
     source_map = {s["id"]: s for s in sources}
     for product in result["products"]:
