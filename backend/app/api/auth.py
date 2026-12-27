@@ -61,7 +61,9 @@ def setup_owner(body: SetupRequest, request: Request, response: Response, db: Se
     if db.scalar(select(User.id).where(User.role == "admin").limit(1)):
         raise AppError(409, "setup_complete", "The initial administrator has already been created.")
     path = get_settings().data_dir / "setup-token"
-    expected = path.read_text(encoding="utf-8").strip() if path.exists() else ""
+    expected = get_settings().initial_setup_token.get_secret_value()
+    if not expected:
+        expected = path.read_text(encoding="utf-8").strip() if path.exists() else ""
     if not expected or not constant_equals(expected, body.setup_token.strip()):
         raise AppError(403, "invalid_setup_token", "The setup token is invalid.")
     user = service.create_user(

@@ -171,7 +171,8 @@ export function RegisterForm({ setup = false }: { setup?: boolean }) {
             <>
               <Alert title="Find your setup token">
                 Open <code className="rounded bg-white/70 px-1 py-0.5 text-xs break-all">%LOCALAPPDATA%\SolutionForgeAI\setup-token</code> on
-                the computer running the server. Paste its contents below.
+                the computer running the server. On a hosted server, the token may be stored in the backend&apos;s{" "}
+                <code>INITIAL_SETUP_TOKEN</code> environment variable. Paste the token below.
               </Alert>
               <Field label="Setup token">
                 <Input type="password" autoComplete="off" required maxLength={200} value={form.setup_token} onChange={(e) => update("setup_token", e.target.value)} />

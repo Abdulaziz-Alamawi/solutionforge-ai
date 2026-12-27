@@ -19,7 +19,7 @@ Create a private repository with the owner's approval and push the reviewed bran
 3. Set `OPENAI_API_KEY` and the S3 configuration in Render's environment settings.
 4. Deploy. The container runs database migrations before starting the API.
 5. Check `/api/v1/health/ready`.
-6. Retrieve the initial setup token from the backend's `/data/setup-token` through Render's shell, then create the administrator. If shell access is unavailable, use a persistent disk or another secure provisioning method before opening registration.
+6. In Render, open the backend's environment settings and copy the generated `INITIAL_SETUP_TOKEN`. Enter it on the frontend's `/setup` page to create the administrator. Do this before inviting users. After the administrator is created, the token can no longer create another administrator, and you can remove `INITIAL_SETUP_TOKEN` from Render.
 
 ## 4. Vercel frontend
 

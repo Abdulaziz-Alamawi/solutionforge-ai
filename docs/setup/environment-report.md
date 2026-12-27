@@ -37,7 +37,7 @@ The owner approved installing the free dependencies required by SolutionForge AI
 | Python backend and test dependencies | Installed in `%LOCALAPPDATA%\SolutionForgeAI\venv` |
 | Frontend dependencies | Installed in `%LOCALAPPDATA%\SolutionForgeAI\frontend\node_modules` |
 | PostgreSQL 16 with pgvector | Running locally on `127.0.0.1:55432`; migrations applied |
-| Docker Desktop | Installer downloaded. Per-user installation failed because Windows Virtual Machine Platform is disabled. An administrator must enable this Windows feature and WSL, restart Windows, and install Docker Desktop. |
-| Tesseract OCR | Installer downloaded to `%LOCALAPPDATA%\SolutionForgeAI\installers\tesseract-setup.exe`; not installed. The owner can run this installer. Digital PDF, DOCX, XLSX, CSV, and TXT files work without OCR. |
+| Docker Desktop | Installed after Windows administrator approval. Virtual Machine Platform and Windows Subsystem for Linux were enabled. Windows must be restarted before Docker can run containers. |
+| Tesseract OCR | Installed in `C:\Program Files\Tesseract-OCR` and configured for SolutionForge AI. OCR successfully read a test image-only PDF. |
 
 Local application development and testing use PostgreSQL directly and do not require Docker.

@@ -27,9 +27,13 @@ logger = logging.getLogger("solutionforge")
 
 def ensure_setup_token() -> None:
     path = get_settings().data_dir / "setup-token"
+    configured = get_settings().initial_setup_token.get_secret_value()
     with session_scope() as db:
         exists = db.scalar(select(User.id).where(User.role == "admin").limit(1))
     if exists:
+        path.unlink(missing_ok=True)
+        return
+    if configured:
         path.unlink(missing_ok=True)
         return
     path.parent.mkdir(parents=True, exist_ok=True)

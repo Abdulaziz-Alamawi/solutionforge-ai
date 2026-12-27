@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     data_dir: Path = DATA_DIR
     secret_key: SecretStr = SecretStr("")
+    initial_setup_token: SecretStr = SecretStr("")
     database_url: str = ""
     frontend_url: str = "http://localhost:3000"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
@@ -120,6 +121,9 @@ class Settings(BaseSettings):
         secret = self.secret_key.get_secret_value()
         if len(secret) < 32:
             raise ValueError("SECRET_KEY must contain at least 32 characters.")
+        setup_token = self.initial_setup_token.get_secret_value()
+        if setup_token and not 32 <= len(setup_token) <= 200:
+            raise ValueError("INITIAL_SETUP_TOKEN must contain between 32 and 200 characters.")
         if self.environment == "production":
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in production.")

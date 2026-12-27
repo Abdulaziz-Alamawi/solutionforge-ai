@@ -26,6 +26,7 @@ def redact(value: str) -> str:
         s = get_settings()
         for secret in (
             s.secret_key,
+            s.initial_setup_token,
             s.openai_api_key,
             s.tavily_api_key,
             s.brave_search_api_key,

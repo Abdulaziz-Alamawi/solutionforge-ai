@@ -52,6 +52,25 @@ def test_initial_admin_setup(client):
     assert client.post("/api/v1/auth/setup", json=body).status_code == 409
 
 
+def test_configured_initial_admin_setup(client, monkeypatch):
+    from pydantic import SecretStr
+
+    from app.main import ensure_setup_token
+
+    token = "configured-setup-token-" + "x" * 32
+    settings = get_settings()
+    monkeypatch.setattr(settings, "initial_setup_token", SecretStr(token))
+    ensure_setup_token()
+    assert not (settings.data_dir / "setup-token").exists()
+    body = {"email": "owner@example.com", "password": PASSWORD, "full_name": "Owner", "setup_token": "wrong"}
+    assert client.post("/api/v1/auth/setup", json=body).status_code == 403
+    body["setup_token"] = token
+    response = client.post("/api/v1/auth/setup", json=body)
+    assert response.status_code == 201, response.text
+    assert response.json()["user"]["role"] == "admin"
+    assert client.post("/api/v1/auth/setup", json=body).status_code == 409
+
+
 def test_csrf(user):
     response = user.post("/api/v1/projects", json={"name": "X", "domain": "cloud"}, headers={"X-SolutionForge-CSRF": ""})
     assert response.status_code == 403

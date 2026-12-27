@@ -20,6 +20,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://solutionforge:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/solutionforge
       SOLUTIONFORGE_DATA_DIR: /data
+      STORAGE_PATH: /data/storage
+      TESSERACT_CMD: tesseract
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

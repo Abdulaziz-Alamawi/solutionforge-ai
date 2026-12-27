@@ -12,6 +12,8 @@ services:
         value: production
       - key: SECRET_KEY
         generateValue: true
+      - key: INITIAL_SETUP_TOKEN
+        generateValue: true
       - key: COOKIE_SECURE
         value: "true"
       - key: DATABASE_URL

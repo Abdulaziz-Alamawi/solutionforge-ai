@@ -9,7 +9,7 @@ python scripts/setup_local.py
 & "$env:LOCALAPPDATA\SolutionForgeAI\venv\Scripts\python.exe" scripts\dev.py start
 ```
 
-Open http://localhost:3000. If no administrator exists, open http://localhost:3000/setup and enter the contents of:
+Open http://localhost:3000. If the initial administrator was created automatically, its login details are saved in `%LOCALAPPDATA%\SolutionForgeAI\administrator-credentials.txt`. If no administrator exists, open http://localhost:3000/setup and enter the contents of:
 
 ```text
 %LOCALAPPDATA%\SolutionForgeAI\setup-token

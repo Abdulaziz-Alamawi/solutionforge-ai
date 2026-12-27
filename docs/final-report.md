@@ -17,7 +17,7 @@
 - Live AI generation and embeddings require an OpenAI API key.
 - Web research requires an optional Tavily or Brave Search API key. Without one, the application uses uploaded documents and stored knowledge.
 - Email verification and emailed password resets require SMTP.
-- OCR for scanned PDFs requires Tesseract.
+- OCR for scanned PDFs requires Tesseract, which is installed and configured on the current computer.
 - Container execution requires Docker.
 
 ## Not implemented or not completed
@@ -54,8 +54,8 @@ The owner's local application database contains no AI usage records. Actual API 
 
 ## Next steps
 
-1. Create the initial administrator at http://localhost:3000/setup.
+1. Sign in at http://localhost:3000/login with the initial administrator credentials saved in `%LOCALAPPDATA%\SolutionForgeAI\administrator-credentials.txt`.
 2. Add an OpenAI API key as described in [setup](../SETUP.md), after reviewing API billing and spending limits.
 3. Run and review a live analysis with a nonconfidential document.
-4. Optionally install Docker with administrator assistance and install Tesseract for OCR.
+4. Restart Windows when convenient, then start Docker Desktop and verify the Docker Compose stack.
 5. With the owner's approval, connect a private GitHub repository and deploy a private beta.
