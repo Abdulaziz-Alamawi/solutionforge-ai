@@ -1,5 +1,5 @@
 import shutil
-from datetime import timedelta
+from datetime import UTC, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
@@ -252,7 +252,7 @@ def usage(admin: User = Depends(admin_user), db: Session = Depends(get_db)) -> d
     records = db.scalars(select(ModelUsageRecord).where(ModelUsageRecord.created_at >= start)).all()
     for offset in range(14):
         day = start + timedelta(days=offset)
-        selected = [r for r in records if aware(r.created_at).date() == day.date()]
+        selected = [r for r in records if aware(r.created_at).astimezone(UTC).date() == day.date()]
         daily.append(
             {
                 "date": day.date().isoformat(),

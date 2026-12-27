@@ -42,3 +42,7 @@ After configuring an OpenAI API key, create a project with a nonconfidential req
 ## Latest backend verification
 
 On 28 December 2026, all 55 backend tests passed against PostgreSQL, and backend lint checks passed.
+
+## Browser verification
+
+Chrome was used to verify the production frontend against an isolated test database with simulated AI responses. The checks covered administrator setup, registration, the project wizard, document uploads, workflow approvals, project tabs, proposal editing, downloads, knowledge search, archiving, trial limits, administration, isolation, mobile navigation, and sign-in. The owner's application database was not used for these tests.

@@ -26,6 +26,8 @@ Choose your own administrator email and password. Do not share this token.
 
 Add `--database` to the stop command to also stop PostgreSQL.
 
+To serve a production build locally, run `npm run build` in the `frontend` directory, then start the application with `scripts\dev.py start --production`.
+
 ## Enable AI
 
 1. Sign in to the OpenAI API platform at https://platform.openai.com/.

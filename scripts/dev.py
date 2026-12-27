@@ -9,8 +9,9 @@ import urllib.request
 from pathlib import Path
 
 import psutil
-
-from local_db import data_dir, start as start_db, stop as stop_db
+from local_db import data_dir
+from local_db import start as start_db
+from local_db import stop as stop_db
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
@@ -97,7 +98,13 @@ def start(production: bool = False) -> None:
     if not node or not next_cli.exists():
         raise SystemExit("Frontend dependencies are missing. Run scripts/setup_local.py.")
     mode = "start" if production else "dev"
-    launch("frontend", [node, str(next_cli), mode, "--hostname", "127.0.0.1", "--port", "3000"], FRONTEND)
+    args = [node, str(next_cli), mode, "--hostname", "127.0.0.1", "--port", "3000"]
+    modules = FRONTEND / "node_modules"
+    linked = modules.is_symlink() or (hasattr(modules, "is_junction") and modules.is_junction())
+    if not production and linked:
+        # Turbopack cannot resolve dependencies through a Windows directory junction.
+        args.append("--webpack")
+    launch("frontend", args, FRONTEND)
     wait("http://127.0.0.1:8000/api/v1/health/ready", "backend")
     wait("http://127.0.0.1:3000/login", "frontend")
     print("Open http://localhost:3000")

@@ -20,3 +20,4 @@ The current release is a controlled beta with a free trial. See [setup](SETUP.md
 - [External dependencies](docs/deployment/external-dependencies.md)
 - [Beta release checklist](docs/deployment/beta-checklist.md)
 - [Technical decisions](docs/decisions/README.md)
+- [Implementation report](docs/final-report.md)
