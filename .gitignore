@@ -1,0 +1,42 @@
+# Secrets and local data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.sqlite*
+pgdata/
+storage/
+uploads/
+backups/
+*.dump
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Frontend
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+playwright-report/
+test-results/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.log

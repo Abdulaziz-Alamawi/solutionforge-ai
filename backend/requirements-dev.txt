@@ -1,0 +1,8 @@
+-r requirements.txt
+pytest>=8.3,<10
+pytest-asyncio>=0.24
+ruff>=0.8
+pip-audit>=2.7
+pixeltable-pgserver>=0.7.2,<0.8
+pyyaml>=6,<7
+playwright>=1.49,<2
