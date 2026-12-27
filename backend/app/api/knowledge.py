@@ -71,6 +71,7 @@ def index_project(project_id: str, user: User = Depends(current_user), db: Sessi
 @router.get("/knowledge/status/{project_id}")
 def index_status(project_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     from sqlalchemy import func
+
     from app.retrieval.service import scope_query
 
     project = owned_project(db, user, project_id)

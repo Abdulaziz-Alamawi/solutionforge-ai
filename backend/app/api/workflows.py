@@ -14,7 +14,16 @@ from app.core.errors import AppError
 from app.core.rate_limit import check_rate
 from app.database.base import new_id, utcnow
 from app.database.session import get_db, lock
-from app.models import AgentDefinition, AgentExecution, ApprovalHistory, ApprovalRequest, Project, UploadedDocument, User, WorkflowRun
+from app.models import (
+    AgentDefinition,
+    AgentExecution,
+    ApprovalHistory,
+    ApprovalRequest,
+    Project,
+    UploadedDocument,
+    User,
+    WorkflowRun,
+)
 from app.providers import get_provider
 from app.providers.models import calculate_cost, choose_model
 from app.schemas.auth import StrictModel

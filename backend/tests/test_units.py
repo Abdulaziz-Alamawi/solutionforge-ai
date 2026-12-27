@@ -5,7 +5,7 @@ import pytest
 from app.agents.registry import REGISTRY, get_agent
 from app.core.errors import AppError
 from app.database.session import session_scope
-from app.models import ModelUsageRecord, Project
+from app.models import ModelUsageRecord
 from app.providers import set_provider
 from app.providers.base import Generation, ProviderError
 from app.retrieval.chunking import split_text

@@ -1,12 +1,12 @@
 import re
 from collections import defaultdict
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import Literal
 
 from pydantic import Field, field_validator
 
 from app.agents.schemas import PriceStatus
 from app.schemas.auth import StrictModel
-from typing import Literal
 
 CENT = Decimal("0.01")
 

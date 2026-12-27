@@ -23,9 +23,9 @@ from app.models import (
     WorkflowRun,
 )
 from app.schemas.auth import StrictModel
+from app.services.activity import log_activity
 from app.services.architecture import generate_diagrams
 from app.services.costs import BOMInput, calculate_bom
-from app.services.activity import log_activity
 from app.services.revisions import invalidate_project
 from app.usage_management.trials import require_active_trial
 from app.utils.serialize import serialize

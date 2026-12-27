@@ -3,7 +3,7 @@ import logging
 import re
 import sys
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="")
 
@@ -19,7 +19,7 @@ def redact(value: str) -> str:
     value = _PATTERNS[0].sub("[REDACTED]", value)
     for pattern in _PATTERNS[1:]:
         suffix = "@" if pattern is _PATTERNS[2] else ""
-        value = pattern.sub(lambda m: m.group(1) + "[REDACTED]" + suffix, value)
+        value = pattern.sub(lambda m, suffix=suffix: m.group(1) + "[REDACTED]" + suffix, value)
     try:
         from app.core.config import get_settings
 
@@ -43,7 +43,7 @@ def redact(value: str) -> str:
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload: dict = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": redact(record.getMessage()),

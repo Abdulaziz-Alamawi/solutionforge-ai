@@ -1,0 +1,10 @@
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B008", "B905"]
+
+[lint.per-file-ignores]
+"tests/conftest.py" = ["E402"]
+"migrations/*" = ["E402", "I001"]

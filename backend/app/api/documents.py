@@ -11,9 +11,9 @@ from app.core.config import get_settings
 from app.core.errors import AppError, not_found
 from app.database.base import new_id
 from app.database.session import get_db, lock
-from app.models import DocumentChunk, DocumentPage, Project, UploadedDocument, User, WorkflowRun
 from app.document_processing.extraction import ExtractionError, extract, ocr_available, safe_filename, validate_file
 from app.document_processing.storage import get_storage
+from app.models import DocumentChunk, DocumentPage, Project, UploadedDocument, User, WorkflowRun
 from app.retrieval.chunking import split_text
 from app.services.activity import log_activity
 from app.services.revisions import invalidate_project

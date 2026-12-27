@@ -111,7 +111,7 @@ def make_files():
         "docx": docx.getvalue(),
         "xlsx": xlsx.getvalue(),
         "csv": b"Item,Quantity\nServer,3\n",
-        "txt": "The customer requires three servers.".encode(),
+        "txt": b"The customer requires three servers.",
     }
 
 

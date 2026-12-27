@@ -15,6 +15,13 @@ from app.core.errors import AppError
 from app.core.logging import redact
 from app.database.base import new_id, utcnow
 from app.database.session import lock, session_scope
+from app.evaluation.rules import (
+    filter_source_ids,
+    ground_products,
+    ground_requirements,
+    score_qa,
+    validate_deliverables,
+)
 from app.models import (
     AgentDefinition,
     AgentExecution,
@@ -28,13 +35,6 @@ from app.providers import get_ai
 from app.research.providers import research
 from app.retrieval.service import chunk_result, embed_project, index_text, retrieve, scope_query
 from app.services.costs import calculate_bom, verify_ai_prices
-from app.evaluation.rules import (
-    filter_source_ids,
-    ground_products,
-    ground_requirements,
-    score_qa,
-    validate_deliverables,
-)
 from app.usage_management.budget import UsageContext, check_execution_allowed
 from app.usage_management.platform import get_platform
 from app.workflows.checkpoints import DatabaseSaver
@@ -260,7 +260,7 @@ class WorkflowEngine:
                 raise
 
             if persist:
-                def save(s: WorkflowState):
+                def save(s: WorkflowState, result=result, selected_sources=selected_sources):
                     s.agent_results[agent] = result
                     if agent == "rfp_analyst":
                         s.extracted_requirements = result["requirements"]

@@ -171,6 +171,7 @@ def inspect_source(url: str) -> dict:
                 raise ValueError("The source is too large to inspect.")
             if "application/pdf" in content_type:
                 import io
+
                 from pypdf import PdfReader
 
                 reader = PdfReader(io.BytesIO(body))

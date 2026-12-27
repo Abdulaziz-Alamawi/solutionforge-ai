@@ -13,7 +13,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api import admin, auth, dashboard, deliverables, documents, health, knowledge, projects, workflows
-from app.workflows.manager import manager
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging, request_id_var
@@ -21,6 +20,7 @@ from app.core.security import new_token
 from app.database.session import dispose_engine, session_scope
 from app.models import User
 from app.services.activity import record_error
+from app.workflows.manager import manager
 
 logger = logging.getLogger("solutionforge")
 
