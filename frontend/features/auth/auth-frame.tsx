@@ -53,7 +53,7 @@ export function AuthFrame({ title, description, children, showCopyright = false 
           {showCopyright && (
             <div className="flex w-full flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center">
               <span>© 2026 Abdulaziz Alamawi. All rights reserved.</span>
-              <span lang="ar" dir="rtl">رؤية 2030</span>
+              <span>Vision 2030</span>
             </div>
           )}
         </footer>
