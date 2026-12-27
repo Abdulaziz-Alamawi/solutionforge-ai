@@ -1,0 +1,24 @@
+{
+  "source": "https://developers.openai.com/api/docs/pricing",
+  "verified_on": "2026-12-28",
+  "tiers": {
+    "fast": "gpt-6-luna",
+    "standard": "gpt-6.1-terra",
+    "advanced": "gpt-6.2-sol",
+    "embedding": "text-embedding-3-small"
+  },
+  "embedding_dimensions": 1536,
+  "agents": {},
+  "prices_per_million_tokens": {
+    "gpt-6-luna": { "input": 0.10, "output": 0.50, "cached_input": 0.01 },
+    "gpt-6.1-terra": { "input": 1.00, "output": 5.00 },
+    "gpt-6.2-sol": { "input": 2.00, "output": 10.00 },
+    "gpt-6.3-astra": { "input": 8.00, "output": 40.00, "cached_input": 0.40 },
+    "text-embedding-3-small": { "input": 0.02, "output": 0 }
+  },
+  "max_output_tokens": {
+    "fast": 6000,
+    "standard": 10000,
+    "advanced": 12000
+  }
+}

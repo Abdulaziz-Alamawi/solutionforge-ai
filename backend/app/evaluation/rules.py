@@ -1,0 +1,161 @@
+import re
+
+from app.agents.registry import PROPOSAL_SECTIONS
+from app.services.architecture import generate_diagrams
+from app.services.costs import calculate_bom
+from app.workflows.state import WorkflowState
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip().casefold()
+
+
+def ground_requirements(result: dict, sources: list[dict]) -> dict:
+    source_map = {s["id"]: s for s in sources}
+    for requirement in result["requirements"]:
+        original = normalize(requirement.get("original_text", ""))
+        valid = [
+            sid for sid in requirement.get("source_ids", [])
+            if sid in source_map and original and original in normalize(source_map[sid]["content"])
+        ]
+        requirement["source_ids"] = valid
+        requirement["_grounded"] = bool(valid)
+        if not valid:
+            requirement["confidence"] = "low"
+    return result
+
+
+def ground_products(result: dict, sources: list[dict]) -> dict:
+    source_map = {s["id"]: s for s in sources}
+    for product in result["products"]:
+        refs = [sid for sid in product.get("source_ids", []) if sid in source_map]
+        product["source_ids"] = refs
+        evidence = [
+            source_map[sid] for sid in refs
+            if source_map[sid].get("inspected", True)
+        ]
+        name = normalize(product["product_name"])
+        vendor = normalize(product["vendor"])
+        supported = any(
+            name and name in normalize(s["content"])
+            and vendor and vendor in normalize(s["content"] + " " + s.get("title", ""))
+            and all(
+                normalize(spec["value"]) in normalize(s["content"])
+                for spec in product.get("specifications", [])
+            )
+            for s in evidence
+        )
+        product["verification_status"] = "supported" if supported else "unverified"
+    return result
+
+
+def filter_source_ids(result: dict, sources: list[dict]) -> dict:
+    known = {s["id"] for s in sources}
+    if "source_ids" in result:
+        result["source_ids"] = [sid for sid in result["source_ids"] if sid in known]
+    return result
+
+
+def score_qa(result: dict, threshold: float) -> dict:
+    for evaluation in result["evaluations"]:
+        evaluation["passed"] = (
+            evaluation["score"] >= threshold
+            and evaluation["severity"] not in ("high", "critical")
+        )
+    return result
+
+
+def validate_deliverables(state: WorkflowState, threshold: float) -> dict:
+    checks: list[dict] = []
+
+    def check(name: str, passed: bool, message: str):
+        checks.append({"name": name, "passed": bool(passed), "message": message})
+
+    required = [
+        "rfp_analyst", "business_analyst", "solution_architect",
+        "cost_estimation", "project_planning", "proposal_writer", "quality_assurance",
+    ]
+    required += [a["agent"] for a in state.selected_agents]
+    missing = [key for key in dict.fromkeys(required) if key not in state.agent_results]
+    check("required_deliverables", not missing, "Missing agent results: " + ", ".join(missing) if missing else "All required agent results exist.")
+
+    proposal = state.agent_results.get("proposal_writer", {})
+    sections = sorted(proposal.get("sections", []), key=lambda s: s["number"])
+    complete = (
+        len(sections) == 20
+        and all(
+            section["number"] == i + 1
+            and section["title"] == PROPOSAL_SECTIONS[i]
+            and section["content"].strip()
+            for i, section in enumerate(sections)
+        )
+    )
+    check("proposal_sections", complete, "All 20 proposal sections are present." if complete else "The proposal has missing or empty sections.")
+
+    architecture = state.agent_results.get("solution_architect")
+    try:
+        if not architecture:
+            raise ValueError("Architecture is missing.")
+        generate_diagrams(architecture)
+        check("architecture", True, "Architecture and diagrams are consistent.")
+    except (ValueError, TypeError) as exc:
+        check("architecture", False, str(exc))
+
+    calculated = calculate_bom(state.bom, state.currency)
+    critical_costs = [
+        issue for issue in calculated["summary"]["issues"]
+        if issue["code"] in (
+            "negative_quantity", "negative_price", "currency_mismatch",
+            "inconsistent_price", "missing_recurrence", "inconsistent_recurrence",
+        )
+    ]
+    check(
+        "cost_calculations",
+        not critical_costs,
+        "Cost calculations are valid." if not critical_costs else "; ".join(i["message"] for i in critical_costs),
+    )
+    consistent = all(
+        a.get("extended_price") == b.get("extended_price")
+        for a, b in zip(state.bom, calculated["items"])
+    )
+    check("stored_costs", consistent, "Stored extended prices match recalculated values." if consistent else "Stored costs differ from calculated values.")
+
+    known = {s["id"] for s in state.research_sources}
+    unknown: set[str] = set()
+    for section in sections:
+        for reference in re.findall(r"\[((?:chunk|web|project):[^\]\s]+)\]", section["content"]):
+            if reference not in known:
+                unknown.add(reference)
+    check(
+        "source_references",
+        not unknown,
+        "Proposal source references are valid." if not unknown else "Unknown source references: " + ", ".join(sorted(unknown)),
+    )
+
+    rfp = state.agent_results.get("rfp_analyst", {})
+    ungrounded = [r["code"] for r in rfp.get("requirements", []) if not r.get("_grounded", False)]
+    check(
+        "requirement_traceability",
+        not ungrounded,
+        "All extracted requirements trace to source text." if not ungrounded
+        else "Requirements without matching source text: " + ", ".join(ungrounded),
+    )
+
+    qa = state.agent_results.get("quality_assurance", {}).get("evaluations", [])
+    failed_qa = [e for e in qa if not e.get("passed", False)]
+    check(
+        "quality_review",
+        bool(qa) and not failed_qa,
+        "Independent quality review passed." if qa and not failed_qa
+        else "Quality review failed or is missing: " + ", ".join(e["dimension"] for e in failed_qa),
+    )
+
+    assumptions = next((s["content"] for s in sections if s["number"] == 14), "")
+    check("assumptions", bool(assumptions.strip()), "Assumptions are disclosed." if assumptions.strip() else "Assumptions are missing.")
+
+    return {
+        "passed": all(c["passed"] for c in checks),
+        "checks": checks,
+        "issues": [c["message"] for c in checks if not c["passed"]],
+        "threshold": threshold,
+    }
