@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CheckCircle2, FileSearch, Network, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 
-export function AuthFrame({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+export function AuthFrame({ title, description, children, showCopyright = false }: { title: string; description: string; children: React.ReactNode; showCopyright?: boolean }) {
   return (
     <div className="grid min-h-screen bg-white lg:grid-cols-[1fr_1.05fr]">
       <aside className="relative hidden overflow-hidden bg-[#0f172a] p-12 text-white lg:flex lg:flex-col lg:justify-between">
@@ -50,6 +50,12 @@ export function AuthFrame({ title, description, children }: { title: string; des
           <span>SolutionForge AI · Beta</span>
           <Link href="/terms" className="hover:text-slate-900">Terms of Service</Link>
           <Link href="/privacy" className="hover:text-slate-900">Privacy Policy</Link>
+          {showCopyright && (
+            <div className="flex w-full flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center">
+              <span>© 2026 Abdulaziz Alamawi. All rights reserved.</span>
+              <span lang="ar" dir="rtl">رؤية 2030</span>
+            </div>
+          )}
         </footer>
       </main>
     </div>

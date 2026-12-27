@@ -43,7 +43,7 @@ export function LoginForm() {
   const needsVerification = action.error instanceof ApiError && action.error.code === "verification_required";
 
   return (
-    <AuthFrame title="Welcome back" description="Sign in to your private SolutionForge AI workspace.">
+    <AuthFrame title="Welcome back" description="Sign in to your private SolutionForge AI workspace." showCopyright>
       <div className="space-y-5">
         {expired && <Alert tone="warning">Your session has ended. Sign in again to continue.</Alert>}
         {config.data?.setup_required && (
