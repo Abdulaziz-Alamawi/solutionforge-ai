@@ -27,3 +27,17 @@ The repository is inside OneDrive. Python environments, frontend dependencies, c
 - Live AI execution requires an OpenAI API key supplied by the owner. Creating an account, creating a key, or enabling billing requires the owner's action.
 - Web research can optionally use a search provider. Without one, research uses uploaded documents and stored knowledge and discloses the limitation.
 - No global packages were installed.
+
+## Installation update
+
+The owner approved installing the free dependencies required by SolutionForge AI.
+
+| Component | Current status |
+| --- | --- |
+| Python backend and test dependencies | Installed in `%LOCALAPPDATA%\SolutionForgeAI\venv` |
+| Frontend dependencies | Installed in `%LOCALAPPDATA%\SolutionForgeAI\frontend\node_modules` |
+| PostgreSQL 16 with pgvector | Running locally on `127.0.0.1:55432`; migrations applied |
+| Docker Desktop | Installer downloaded. Per-user installation failed because Windows Virtual Machine Platform is disabled. An administrator must enable this Windows feature and WSL, restart Windows, and install Docker Desktop. |
+| Tesseract OCR | Installer downloaded to `%LOCALAPPDATA%\SolutionForgeAI\installers\tesseract-setup.exe`; not installed. The owner can run this installer. Digital PDF, DOCX, XLSX, CSV, and TXT files work without OCR. |
+
+Local application development and testing use PostgreSQL directly and do not require Docker.
