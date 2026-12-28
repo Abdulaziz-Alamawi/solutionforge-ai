@@ -36,6 +36,11 @@ from app.providers import get_ai
 from app.research.providers import research
 from app.retrieval.service import chunk_result, embed_project, index_text, retrieve, scope_query
 from app.services.costs import calculate_bom, verify_ai_prices
+from app.usage_management.budget import UsageContext, check_execution_allowed
+from app.usage_management.platform import get_platform
+from app.workflows.checkpoints import DatabaseSaver
+from app.workflows.persistence import load_state, persist_result, save_research_sources, update_state
+from app.workflows.state import WorkflowState
 
 _AGENT_ALIASES = {
     "cost estimator": "cost_estimation",
@@ -57,11 +62,6 @@ def revision_target(value: str) -> str:
         return _AGENT_ALIASES[key]
     underscored = key.replace(" ", "_")
     return underscored if underscored in REGISTRY else raw
-from app.usage_management.budget import UsageContext, check_execution_allowed
-from app.usage_management.platform import get_platform
-from app.workflows.checkpoints import DatabaseSaver
-from app.workflows.persistence import load_state, persist_result, save_research_sources, update_state
-from app.workflows.state import WorkflowState
 
 
 class GraphData(TypedDict, total=False):
@@ -411,6 +411,8 @@ class WorkflowEngine:
 
     def business(self, _: GraphData) -> dict:
         self.stage("analysis")
+        if self.done("business_analyst"):
+            return {}
         self.execute("business_analyst")
         return {}
 

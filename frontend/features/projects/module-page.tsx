@@ -14,36 +14,33 @@ import { ArchitectureTab } from "@/features/deliverables/architecture";
 import { ProductsTab } from "@/features/deliverables/products";
 import { BOMTab } from "@/features/deliverables/bom";
 import { ProposalTab } from "@/features/deliverables/proposal";
+import { ProposalSend } from "@/features/deliverables/proposal-send";
 import { SectionRun } from "@/features/workflows/section-run";
 import { SectionStart, type ModuleKind } from "./section-start";
+import { CaseContinue, CaseEmpty, CaseStepper } from "./case-flow";
 
 export type { ModuleKind };
 
-const modules: Record<ModuleKind, { title: string; description: string; startLabel: string }> = {
+const modules: Record<ModuleKind, { title: string; description: string }> = {
   requirements: {
     title: "RFP Analysis",
-    description: "Paste or upload an RFP. Progress, results, and approval stay on this page.",
-    startLabel: "Analyze another RFP",
+    description: "Upload or paste one customer RFP. The same case continues through architecture, products, costs, the proposal, and send.",
   },
   architecture: {
     title: "Solution Architect",
-    description: "Describe the solution to design. Progress, results, and approval stay on this page.",
-    startLabel: "Design another solution",
+    description: "Review the architecture for the current RFP case. Progress, results, and approval stay on this page.",
   },
   products: {
     title: "Product Research",
-    description: "Ask a product question. Progress and recommendations stay on this page.",
-    startLabel: "Ask another question",
+    description: "Review product recommendations for the current RFP case. Progress and results stay on this page.",
   },
   bom: {
     title: "Bill of Materials",
-    description: "Describe what needs a cost estimate. Progress, results, and approval stay on this page.",
-    startLabel: "Estimate another bill of materials",
+    description: "Review costs for the current RFP case. Progress, results, and approval stay on this page.",
   },
   proposal: {
     title: "Proposals",
-    description: "Describe the proposal to draft. Progress, results, and approval stay on this page.",
-    startLabel: "Draft another proposal",
+    description: "Review, download, and send the proposal for the current RFP case.",
   },
 };
 
@@ -69,7 +66,6 @@ export function ModulePage({ kind }: { kind: ModuleKind }) {
               items={items}
               selected={selected}
               startingNew={startingNew}
-              startLabel={config.startLabel}
               onStartNew={() => setStartingNew(true)}
               onCancelNew={() => setStartingNew(false)}
               onStarted={(projectId) => {
@@ -89,7 +85,6 @@ function ModuleBody({
   items,
   selected,
   startingNew,
-  startLabel,
   onStartNew,
   onCancelNew,
   onStarted,
@@ -98,7 +93,6 @@ function ModuleBody({
   items: Project[];
   selected: string;
   startingNew: boolean;
-  startLabel: string;
   onStartNew: () => void;
   onCancelNew: () => void;
   onStarted: (projectId: string) => void;
@@ -113,12 +107,22 @@ function ModuleBody({
     }
   }, [params, pathname, router, selected, startingNew]);
 
+  if (kind !== "requirements" && (!selected || startingNew)) {
+    return (
+      <div className="space-y-5">
+        <CaseStepper kind={kind} />
+        <CaseEmpty kind={kind} />
+      </div>
+    );
+  }
+
   if (!selected || startingNew) {
     return (
       <div className="space-y-5">
-        <SectionStart kind={kind} projects={items} onStarted={onStarted} />
+        <CaseStepper kind={kind} />
+        <SectionStart kind="requirements" projects={items} onStarted={onStarted} />
         {startingNew && selected && (
-          <Button variant="outline" onClick={onCancelNew}>Back to current results</Button>
+          <Button variant="outline" onClick={onCancelNew}>Back to current case</Button>
         )}
       </div>
     );
@@ -126,9 +130,12 @@ function ModuleBody({
 
   return (
     <div className="space-y-5">
-      <div className="flex justify-end">
-        <Button variant="outline" onClick={onStartNew}>{startLabel}</Button>
-      </div>
+      <CaseStepper kind={kind} projectId={selected} />
+      {kind === "requirements" && (
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={onStartNew}>Analyze another RFP</Button>
+        </div>
+      )}
       <SelectedProject key={selected} id={selected} kind={kind} />
     </div>
   );
@@ -155,11 +162,17 @@ function ModuleContent({ kind }: { kind: ModuleKind }) {
         <Alert tone="warning">{readOnlyReason}</Alert>
       )}
       <SectionRun />
+      <CaseContinue kind={kind} />
       {kind === "requirements" && <RequirementsTab includeAnalysis />}
       {kind === "architecture" && <ArchitectureTab />}
       {kind === "products" && <ProductsTab />}
       {kind === "bom" && <BOMTab />}
-      {kind === "proposal" && <ProposalTab />}
+      {kind === "proposal" && (
+        <>
+          <ProposalTab />
+          <ProposalSend />
+        </>
+      )}
     </div>
   );
 }

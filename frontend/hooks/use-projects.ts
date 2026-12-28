@@ -43,7 +43,7 @@ export function useAllProjects(includeArchived = false) {
   useEffect(() => {
     const changed = (event: Event) => {
       const path = (event as CustomEvent<{ path?: string }>).detail?.path;
-      if (!path || path === "/projects" || /^\/projects\/[^/]+(\/(archive|restore|analyze))?$/.test(path)) reload();
+      if (!path || path === "/projects" || /^\/projects\/[^/]+(\/(archive|restore|analyze|continue))?$/.test(path)) reload();
     };
     window.addEventListener("solutionforge:mutated", changed);
     window.addEventListener("solutionforge:refresh", reload);

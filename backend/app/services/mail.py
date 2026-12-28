@@ -10,7 +10,12 @@ def mail_configured() -> bool:
     return bool(s.smtp_host and s.smtp_from)
 
 
-def send_mail(to: str, subject: str, body: str) -> bool:
+def send_mail(
+    to: str,
+    subject: str,
+    body: str,
+    attachments: list[tuple[str, bytes, str]] | None = None,
+) -> bool:
     s = get_settings()
     if not mail_configured():
         return False
@@ -19,6 +24,9 @@ def send_mail(to: str, subject: str, body: str) -> bool:
     message["To"] = to
     message["Subject"] = subject
     message.set_content(body)
+    for filename, content, media_type in attachments or []:
+        maintype, _, subtype = media_type.partition("/")
+        message.add_attachment(content, maintype=maintype or "application", subtype=subtype or "octet-stream", filename=filename)
     try:
         if s.smtp_port == 465:
             server = smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, timeout=15)

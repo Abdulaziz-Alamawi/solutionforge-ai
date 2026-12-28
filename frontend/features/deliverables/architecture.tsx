@@ -38,7 +38,7 @@ export function ArchitectureTab() {
                 <EmptyState
                   icon={Network}
                   title="No architecture yet"
-                  description="Describe the solution to design above, or create a structured architecture manually."
+                  description="Continue the analyzed RFP case to generate the architecture, or create a structured architecture manually."
                   action={editable ? <Button onClick={() => setEditing(true)}>Create architecture</Button> : undefined}
                 />
               </Panel>

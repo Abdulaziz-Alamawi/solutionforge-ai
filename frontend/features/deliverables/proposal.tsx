@@ -46,7 +46,7 @@ export function ProposalTab() {
         <ProposalEditor key={data.proposal.id} data={data} />
       ) : (
         <Card>
-          <EmptyState icon={FileText} title="No proposal yet" description="Describe what the proposal should cover above to generate a technical proposal with all 20 standard sections." />
+          <EmptyState icon={FileText} title="No proposal yet" description="Continue the analyzed RFP case to draft the proposal with all 20 standard sections." />
         </Card>
       )}
     </Resource>

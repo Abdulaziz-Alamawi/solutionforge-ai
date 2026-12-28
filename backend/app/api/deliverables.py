@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Response
-from pydantic import Field, field_validator
+from pydantic import EmailStr, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from app.api.deps import current_user, owned_project
 from app.api.projects import ensure_idle
 from app.core.errors import AppError, not_found
 from app.database.session import get_db, lock
+from app.exports.render import load_export, render_pdf
 from app.models import (
     ApprovalRequest,
     ExtractedRequirement,
@@ -26,6 +27,7 @@ from app.schemas.auth import StrictModel
 from app.services.activity import log_activity
 from app.services.architecture import generate_diagrams
 from app.services.costs import BOMInput, calculate_bom
+from app.services.mail import mail_configured, send_mail
 from app.services.revisions import invalidate_project
 from app.usage_management.trials import require_active_trial
 from app.utils.serialize import serialize
@@ -314,6 +316,11 @@ def update_plan(
     return {"plan": serialize(row)}
 
 
+class ProposalSendRequest(StrictModel):
+    to: EmailStr
+    message: str = Field(default="", max_length=4000)
+
+
 @router.get("/projects/{project_id}/proposals")
 def proposals(project_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     owned_project(db, user, project_id)
@@ -333,6 +340,56 @@ def proposals(project_id: str, user: User = Depends(current_user), db: Session =
             {"id": v.id, "version": v.version, "change_note": v.change_note, "created_at": v.created_at.isoformat()}
             for v in versions
         ],
+    }
+
+
+@router.get("/projects/{project_id}/proposals/send-status")
+def proposal_send_status(project_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    owned_project(db, user, project_id)
+    proposal = latest(db, Proposal, project_id)
+    return {
+        "email_configured": mail_configured(),
+        "proposal_ready": proposal is not None,
+        "download_available": proposal is not None,
+    }
+
+
+@router.post("/projects/{project_id}/proposals/send")
+def send_proposal(
+    project_id: str,
+    body: ProposalSendRequest,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    project = owned_project(db, user, project_id)
+    proposal = latest(db, Proposal, project_id)
+    if not proposal:
+        raise not_found("Proposal")
+    if not mail_configured():
+        return {
+            "sent": False,
+            "email_configured": False,
+            "download_available": True,
+            "message": "Email is not set up. Download the proposal and send it from your own email.",
+        }
+    data = load_export(db, project, require_proposal=True)
+    pdf = render_pdf(data)
+    note = body.message.strip() or f"Please find the proposal for {project.name} attached."
+    sent = send_mail(
+        str(body.to),
+        f"Proposal: {proposal.title}",
+        note,
+        attachments=[(f"solutionforge-{project.id[:8]}.pdf", pdf, "application/pdf")],
+    )
+    if not sent:
+        raise AppError(502, "email_delivery_failed", "The proposal email could not be sent. Download the proposal and send it from your own email.")
+    log_activity(db, user, "proposal.sent", f"Sent the proposal for {project.name}.", project)
+    db.commit()
+    return {
+        "sent": True,
+        "email_configured": True,
+        "download_available": True,
+        "message": "Proposal sent.",
     }
 
 

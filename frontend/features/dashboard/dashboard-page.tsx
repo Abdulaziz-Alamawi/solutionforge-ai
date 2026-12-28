@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BookOpen, FileSearch, FileText, ListChecks, Network, Search } from "lucide-react";
+import { ArrowRight, FileSearch, FileText, ListChecks, Network, Search } from "lucide-react";
 import { useApi } from "@/hooks/use-api";
 import { useSession } from "@/features/auth/session";
 import type { DashboardData } from "@/types/deliverables";
@@ -11,42 +11,36 @@ import { StatusBadge } from "@/components/ui/feedback";
 import { PageHeader, Resource } from "@/components/shared/resource";
 import { ApprovalsPanel } from "@/features/workflows/approvals";
 
-const actions = [
+const stages = [
   {
     href: "/rfp-analysis",
     title: "Analyze an RFP",
-    description: "Paste or upload the customer requirements and review the extracted results.",
+    description: "Upload or paste one customer RFP. This starts the case.",
     icon: FileSearch,
   },
   {
     href: "/solution-architect",
-    title: "Design a solution",
-    description: "Describe the environment and constraints, then review the architecture.",
+    title: "Review architecture",
+    description: "Continue from the analyzed requirements into the solution design.",
     icon: Network,
   },
   {
     href: "/product-research",
-    title: "Research products",
-    description: "Ask one product or technology question and compare the recommendations.",
+    title: "Review products",
+    description: "See product recommendations for the same RFP case.",
     icon: Search,
   },
   {
     href: "/bom",
-    title: "Estimate costs",
-    description: "Describe what needs pricing and review the bill of materials.",
+    title: "Review costs",
+    description: "Check the bill of materials for the same case.",
     icon: ListChecks,
   },
   {
     href: "/proposals",
-    title: "Draft a proposal",
-    description: "Describe the proposal, then review and approve the draft.",
+    title: "Review and send the proposal",
+    description: "Download the proposal, or send it when email is set up.",
     icon: FileText,
-  },
-  {
-    href: "/knowledge",
-    title: "Search knowledge",
-    description: "Ask a question against uploaded documents and technical references.",
-    icon: BookOpen,
   },
 ];
 
@@ -59,20 +53,28 @@ export function DashboardPage() {
       <PageHeader
         eyebrow="Start here"
         title={`Welcome, ${user.full_name.split(/\s+/)[0]}`}
-        description="Choose one action. Each section starts with a single request and shows progress, results, and approval on the same page."
+        description="Upload one customer RFP. Then continue the same case through architecture, products, costs, the proposal, and send."
       />
       <div className="space-y-6">
+        <Panel title="Start with the customer RFP" description="Paste or upload the RFP. Later stages use that same analysis.">
+          <Button asChild>
+            <Link href="/rfp-analysis">
+              Analyze an RFP <ArrowRight />
+            </Link>
+          </Button>
+        </Panel>
+
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {actions.map((action) => (
-            <Link key={action.href} href={action.href} className="block">
+          {stages.map((stage) => (
+            <Link key={stage.href} href={stage.href} className="block">
               <Panel className="h-full transition-colors hover:border-indigo-200 hover:bg-indigo-50/40">
                 <div className="flex items-start gap-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-                    <action.icon className="size-5" />
+                    <stage.icon className="size-5" />
                   </span>
                   <div className="min-w-0">
-                    <h2 className="text-base font-semibold text-slate-950">{action.title}</h2>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-500">{action.description}</p>
+                    <h2 className="text-base font-semibold text-slate-950">{stage.title}</h2>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-500">{stage.description}</p>
                     <p className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-indigo-600">
                       Open <ArrowRight className="size-3.5" />
                     </p>
@@ -90,7 +92,7 @@ export function DashboardPage() {
               <Panel
                 title="Trial allowance"
                 action={<StatusBadge status={data.trial.status} />}
-                description="Each new analysis uses one analysis from this allowance."
+                description="Each new RFP analysis uses one analysis from this allowance. Continuing the same case does not use another analysis."
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-slate-600">

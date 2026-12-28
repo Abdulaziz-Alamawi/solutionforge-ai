@@ -77,6 +77,54 @@ def test_analysis_only(user, project, ai):
     assert set(run["agent_results"]) == {"orchestrator", "rfp_analyst", "business_analyst"}
 
 
+def test_continue_reuses_analyzed_rfp(user, project, ai):
+    start(user, project, "analysis")
+    before = [call[0] for call in ai.calls].count("RFPOutput")
+    response = user.post(
+        f"/api/v1/projects/{project['id']}/continue",
+        json={"idempotency_key": secrets.token_hex(12)},
+    )
+    assert response.status_code == 202, response.text
+    wid = response.json()["id"]
+    manager.execute(wid)
+    run = approve_all(user, wid)
+    assert run["status"] == "completed", run
+    assert [call[0] for call in ai.calls].count("RFPOutput") == before
+    assert user.get("/api/v1/trial/status").json()["analyses"]["used"] == 1
+
+
+def test_continue_requires_completed_analysis(user, project, ai):
+    response = user.post(
+        f"/api/v1/projects/{project['id']}/continue",
+        json={"idempotency_key": secrets.token_hex(12)},
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "analysis_required"
+
+
+def test_proposal_send_without_email_keeps_download(user, project, ai, monkeypatch):
+    wid = start(user, project)
+    run = approve_all(user, wid)
+    assert run["status"] == "completed", run
+    monkeypatch.setattr("app.api.deliverables.mail_configured", lambda: False)
+    status = user.get(f"/api/v1/projects/{project['id']}/proposals/send-status")
+    assert status.status_code == 200, status.text
+    assert status.json()["email_configured"] is False
+    assert status.json()["download_available"] is True
+    response = user.post(
+        f"/api/v1/projects/{project['id']}/proposals/send",
+        json={"to": "customer@example.com", "message": "Please review the attached proposal."},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["sent"] is False
+    assert body["email_configured"] is False
+    assert body["download_available"] is True
+    pdf = user.get(f"/api/v1/projects/{project['id']}/exports/pdf")
+    assert pdf.status_code == 200, pdf.text
+    assert pdf.content.startswith(b"%PDF")
+
+
 def test_failure_and_resume(user, project, ai):
     ai.fail_agents.add("ArchitectureOutput")
     wid = start(user, project)

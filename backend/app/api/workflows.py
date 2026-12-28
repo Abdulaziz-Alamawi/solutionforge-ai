@@ -43,6 +43,10 @@ class AnalyzeRequest(StrictModel):
     idempotency_key: str = Field(min_length=8, max_length=100)
 
 
+class ContinueRequest(StrictModel):
+    idempotency_key: str = Field(min_length=8, max_length=100)
+
+
 class ApprovalDecision(StrictModel):
     status: Literal["approved", "rejected", "requires_changes"]
     comment: str = Field(default="", max_length=4000)
@@ -183,6 +187,96 @@ def analyze(
     consume(db, user, "analyses", project.id, run.id)
     project.status = "queued"
     log_activity(db, user, "workflow.started", f"Started {'analysis' if body.mode == 'analysis' else 'solution workflow'} for {project.name}.", project)
+    db.commit()
+    manager.submit(run.id)
+    return workflow_summary(run)
+
+
+@router.post("/projects/{project_id}/continue", status_code=202)
+def continue_case(
+    project_id: str,
+    body: ContinueRequest,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    lock(db)
+    project = owned_project(db, user, project_id, writable=True)
+    existing = db.scalar(
+        select(WorkflowRun).where(
+            WorkflowRun.user_id == user.id,
+            WorkflowRun.idempotency_key == body.idempotency_key,
+        )
+    )
+    if existing:
+        if existing.project_id != project.id or existing.mode != "full":
+            raise AppError(409, "idempotency_conflict", "This request identifier was already used for a different operation.")
+        return workflow_summary(existing)
+    check_rate("ai", user.id, get_settings().ai_rate_limit)
+    check_execution_allowed(db, user)
+    ensure_idle(db, project.id)
+    get_provider().require_available()
+    check_budget(db, user)
+    previous = db.scalar(
+        select(WorkflowRun)
+        .where(WorkflowRun.project_id == project.id)
+        .order_by(WorkflowRun.created_at.desc())
+        .limit(1)
+    )
+    if not previous or previous.mode != "analysis" or previous.status != "completed":
+        raise AppError(409, "analysis_required", "Analyze the customer RFP before continuing this case.")
+    previous_state = WorkflowState.model_validate(previous.state)
+    if "rfp_analyst" not in previous_state.agent_results:
+        raise AppError(409, "analysis_required", "The RFP analysis has not produced requirements yet.")
+    previous_failed = db.scalars(
+        select(WorkflowRun).where(
+            WorkflowRun.project_id == project.id,
+            WorkflowRun.status.in_(("failed", "interrupted")),
+        )
+    ).all()
+    for old in previous_failed:
+        old.status = "superseded"
+
+    state = previous_state.model_copy(deep=True)
+    state.mode = "full"
+    state.workflow_status = "queued"
+    state.stage = "requirements_review"
+    for task in ("initialization", "planning", "rfp_analyst", "business_analyst"):
+        if task not in state.completed_tasks:
+            state.completed_tasks.append(task)
+    run = WorkflowRun(
+        id=new_id(),
+        project_id=project.id,
+        user_id=user.id,
+        organization_id=user.organization_id,
+        mode="full",
+        status="queued",
+        stage="requirements_review",
+        idempotency_key=body.idempotency_key,
+        state=state.model_dump(mode="json"),
+    )
+    db.add(run)
+    db.flush()
+    approved = db.scalars(
+        select(ApprovalRequest).where(
+            ApprovalRequest.workflow_id == previous.id,
+            ApprovalRequest.kind == "requirements",
+            ApprovalRequest.status == "approved",
+        )
+    ).all()
+    for item in approved:
+        db.add(
+            ApprovalRequest(
+                project_id=project.id,
+                workflow_id=run.id,
+                kind=item.kind,
+                title=item.title,
+                description=item.description,
+                status="approved",
+                data=item.data,
+            )
+        )
+    project.status = "queued"
+    log_activity(db, user, "workflow.continued", f"Continued {project.name} from the analyzed RFP.", project)
     db.commit()
     manager.submit(run.id)
     return workflow_summary(run)

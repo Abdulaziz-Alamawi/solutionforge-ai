@@ -9,7 +9,6 @@ from app.core.config import get_settings
 from app.providers.base import AIProvider, Embeddings, Generation, ProviderError
 from app.providers.models import ModelChoice, load_config
 
-
 logger = logging.getLogger(__name__)
 
 _QUOTA_ERRORS = {

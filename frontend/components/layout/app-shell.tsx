@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity, ArrowLeft, BookOpen, Bot, ChevronRight, FileSearch, FileText, FolderKanban,
+  Activity, ArrowLeft, Bot, ChevronRight, FileSearch, FileText, FolderKanban,
   Gauge, LayoutDashboard, ListChecks, LogOut, Menu, Network, Search, Settings,
   ShieldCheck, SlidersHorizontal, Users, type LucideIcon,
 } from "lucide-react";
@@ -36,7 +36,6 @@ const groups: { label: string; items: NavItem[] }[] = [
       { href: "/product-research", label: "Product Research", icon: Search },
       { href: "/bom", label: "Bill of Materials", icon: ListChecks },
       { href: "/proposals", label: "Proposals", icon: FileText },
-      { href: "/knowledge", label: "Knowledge Base", icon: BookOpen },
     ],
   },
   {

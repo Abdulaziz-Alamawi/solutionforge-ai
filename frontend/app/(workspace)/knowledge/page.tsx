@@ -1,5 +1,5 @@
-import { KnowledgePage } from "@/features/knowledge/knowledge-page";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <KnowledgePage />;
+  redirect("/dashboard");
 }
