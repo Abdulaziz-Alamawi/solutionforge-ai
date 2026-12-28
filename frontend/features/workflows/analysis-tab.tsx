@@ -17,6 +17,7 @@ import { ApprovalsPanel } from "./approvals";
 import { ExecutionTable } from "./executions";
 import { LaunchAnalysis } from "./launch-analysis";
 import { formatDate, formatDuration, humanize } from "@/lib/utils";
+import { aiErrorMessage, workflowErrorTitle } from "@/lib/ai-errors";
 
 export function AnalysisTab({ initialMode = "full" }: { initialMode?: WorkflowMode }) {
   const { project, workflows } = useProject();
@@ -75,7 +76,11 @@ export function AnalysisTab({ initialMode = "full" }: { initialMode?: WorkflowMo
                   <div key={label}><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 text-slate-800">{value}</dd></div>
                 ))}
               </dl>
-              {selected.error && <Alert tone="danger" title={humanize(selected.error_code || "Workflow error")}>{selected.error}</Alert>}
+              {selected.error && (
+                <Alert tone="danger" title={workflowErrorTitle(selected.error_code, selected.error)}>
+                  {aiErrorMessage(selected.error)}
+                </Alert>
+              )}
               {selected.cancel_requested && selected.status === "running" && <Alert tone="warning">Cancellation requested. The workflow will stop at its next checkpoint.</Alert>}
               {!project.archived_at && (
                 <div className="flex flex-wrap gap-2 empty:hidden">

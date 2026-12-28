@@ -1,3 +1,6 @@
+import logging
+import re
+
 import openai
 from openai.lib._pydantic import to_strict_json_schema
 from pydantic import BaseModel
@@ -5,6 +8,100 @@ from pydantic import BaseModel
 from app.core.config import get_settings
 from app.providers.base import AIProvider, Embeddings, Generation, ProviderError
 from app.providers.models import ModelChoice, load_config
+
+
+logger = logging.getLogger(__name__)
+
+_QUOTA_ERRORS = {
+    "credit_balance_exhausted": (
+        "ai_quota_exhausted",
+        "The OpenAI account has no API credits remaining. The owner must check the OpenAI billing settings before resuming.",
+    ),
+    "billing_not_active": (
+        "ai_quota_exhausted",
+        "OpenAI API billing is not active. The owner must check the OpenAI billing settings before resuming.",
+    ),
+    "insufficient_quota": (
+        "ai_quota_exhausted",
+        "The OpenAI account has insufficient API quota. The owner must check the OpenAI billing settings.",
+    ),
+    "organization_spend_limit_exceeded": (
+        "ai_spend_limit_exceeded",
+        "The OpenAI organization has reached its spending limit. The owner must check the organization's OpenAI spending limit.",
+    ),
+    "project_spend_limit_exceeded": (
+        "ai_spend_limit_exceeded",
+        "The OpenAI project has reached its spending limit. The owner must check the project's OpenAI spending limit.",
+    ),
+    "api_key_spend_limit_exceeded": (
+        "ai_spend_limit_exceeded",
+        "The OpenAI API key has reached its spending limit. The owner must check the API key's OpenAI spending limit.",
+    ),
+    "organization_usage_limit_exceeded": (
+        "ai_spend_limit_exceeded",
+        "The OpenAI organization has reached its usage limit. The owner must check the organization's OpenAI usage limits.",
+    ),
+}
+
+
+def _safe_identifier(value: object) -> str | None:
+    if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,120}", value) and not value.startswith("sk-"):
+        return value
+    return None
+
+
+def _rate_limit_error(exc: openai.RateLimitError) -> ProviderError:
+    body = exc.body if isinstance(exc.body, dict) else {}
+    nested = body.get("error")
+    if isinstance(nested, dict):
+        body = nested
+    code = body.get("code") or exc.code
+    kind = body.get("type") or exc.type
+    message = body.get("message")
+    message = (message if isinstance(message, str) else exc.message).lower()
+
+    result: ProviderError | None = None
+    for value in (code, kind):
+        if isinstance(value, str) and value in _QUOTA_ERRORS:
+            app_code, app_message = _QUOTA_ERRORS[value]
+            result = ProviderError(app_code, app_message, retryable=False, status_code=503)
+            break
+    if result is None and (
+        "exceeded your current quota" in message
+        or "insufficient_quota" in message
+        or "credit balance" in message and ("exhausted" in message or "depleted" in message)
+    ):
+        app_code, app_message = _QUOTA_ERRORS["insufficient_quota"]
+        result = ProviderError(app_code, app_message, retryable=False, status_code=503)
+    if result is None:
+        if code in ("rate_limit_exceeded", "slow_down") or kind in ("rate_limit_error", "tokens", "requests"):
+            result = ProviderError(
+                "ai_rate_limited",
+                "OpenAI temporarily limited requests or tokens. Wait a moment and resume the workflow.",
+                retryable=True,
+                status_code=429,
+            )
+        else:
+            result = ProviderError(
+                "ai_rate_limit_unknown",
+                "OpenAI rejected the request (HTTP 429) without identifying the cause. Wait a moment before resuming. "
+                "If the error continues, the owner should check the OpenAI API credits, billing, and spending limits.",
+                retryable=True,
+                status_code=429,
+            )
+    logger.warning(
+        "openai_rate_limit",
+        extra={
+            "data": {
+                "status": exc.status_code,
+                "provider_code": _safe_identifier(code),
+                "provider_type": _safe_identifier(kind),
+                "provider_request_id": _safe_identifier(exc.request_id),
+                "error_code": result.code,
+            }
+        },
+    )
+    return result
 
 
 def translate_error(exc: Exception) -> ProviderError:
@@ -16,14 +113,7 @@ def translate_error(exc: Exception) -> ProviderError:
             status_code=503,
         )
     if isinstance(exc, openai.RateLimitError):
-        code = getattr(exc, "code", None)
-        if code == "insufficient_quota":
-            return ProviderError(
-                "ai_quota_exhausted",
-                "The OpenAI account has insufficient API quota. The owner must check the OpenAI billing settings.",
-                status_code=503,
-            )
-        return ProviderError("ai_rate_limited", "OpenAI rate limit reached. Try again later.", retryable=True, status_code=429)
+        return _rate_limit_error(exc)
     if isinstance(exc, openai.APITimeoutError):
         return ProviderError("ai_timeout", "The OpenAI request timed out.", retryable=True, uncertain_charge=True, status_code=504)
     if isinstance(exc, openai.APIConnectionError):

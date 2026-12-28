@@ -1,5 +1,7 @@
 "use client";
 
+import { aiErrorMessage, workflowErrorTitle } from "@/lib/ai-errors";
+
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, Pencil } from "lucide-react";
@@ -143,7 +145,7 @@ export function OverviewTab() {
               <div className="space-y-4">
                 <div className="flex justify-between text-sm"><span>{humanize(latest.stage)}</span><span className="text-slate-500">{latest.progress}%</span></div>
                 <Progress value={latest.progress} label="Latest workflow progress" />
-                {latest.error && <Alert tone="danger">{latest.error}</Alert>}
+                {latest.error && <Alert tone="danger" title={workflowErrorTitle(latest.error_code, latest.error)}>{aiErrorMessage(latest.error)}</Alert>}
               </div>
             ) : <p className="mb-4 text-sm text-slate-500">No AI workflow has been started for this project.</p>}
             <div className="mt-4 flex flex-col gap-2">

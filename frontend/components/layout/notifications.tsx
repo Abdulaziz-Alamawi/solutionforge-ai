@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/feedback";
 import { ErrorState, Loading, Resource } from "@/components/shared/resource";
 import { useAction } from "@/components/shared/actions";
 import { cn, projectUrl, relativeTime } from "@/lib/utils";
+import { aiErrorMessage } from "@/lib/ai-errors";
 
 export function Notifications() {
   const [open, setOpen] = useState(false);
@@ -82,7 +83,7 @@ export function Notifications() {
                               {!notification.read && <span className="size-1.5 shrink-0 rounded-full bg-indigo-600" />}
                               {notification.title}
                             </span>
-                            <span className="mt-1 block text-xs leading-relaxed text-slate-600">{notification.message}</span>
+                            <span className="mt-1 block text-xs leading-relaxed text-slate-600">{aiErrorMessage(notification.message)}</span>
                             <span className="mt-1 block text-xs text-slate-400">{relativeTime(notification.created_at)}</span>
                           </button>
                         </li>
