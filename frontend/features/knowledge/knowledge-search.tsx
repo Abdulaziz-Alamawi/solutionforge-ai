@@ -28,7 +28,7 @@ interface SearchResult {
 }
 
 interface SearchBody {
-  project_id: string;
+  project_id: string | null;
   query: string;
   source_types: string[];
   document_id: string | null;
@@ -54,7 +54,7 @@ export function KnowledgeSearch({
   documents: DocumentRecord[];
   onPreview: (id: string) => void;
 }) {
-  const [projectId, setProjectId] = useState(projects[0]?.id || "");
+  const [projectId, setProjectId] = useState("");
   const [query, setQuery] = useState("");
   const [sources, setSources] = useState<string[]>([]);
   const [documentId, setDocumentId] = useState("");
@@ -65,9 +65,9 @@ export function KnowledgeSearch({
   const [relevant, setRelevant] = useState<string[]>([]);
   const search = useAction();
   const index = useAction();
-  const status = useApi<{ chunks: number; embedded: number }>(projectId ? `/knowledge/status/${projectId}` : null);
+  const status = useApi<{ chunks: number; embedded: number }>(projectId ? `/knowledge/status/${projectId}` : "/knowledge/status");
   const project = projects.find((item) => item.id === projectId);
-  const availableDocuments = documents.filter((doc) => !doc.project_id || doc.project_id === projectId);
+  const availableDocuments = documents.filter((doc) => !projectId || !doc.project_id || doc.project_id === projectId);
 
   async function runSearch(body: SearchBody) {
     const result = await search.run(() => post<SearchResponse>("/knowledge/search", body));
@@ -80,9 +80,9 @@ export function KnowledgeSearch({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!projectId || !query.trim()) return;
+    if (!query.trim()) return;
     void runSearch({
-      project_id: projectId,
+      project_id: projectId || null,
       query: query.trim(),
       source_types: sources,
       document_id: documentId || null,
@@ -91,26 +91,19 @@ export function KnowledgeSearch({
     });
   }
 
-  if (!projects.length) {
-    return (
-      <Panel title="Search knowledge">
-        <EmptyState icon={Search} title="Create a project to search" description="Knowledge searches run within a selected project and include your shared reference documents." compact />
-      </Panel>
-    );
-  }
-
   return (
     <div className="space-y-5">
-      <Panel title="Search knowledge" description="Search a project's documents, shared references, research, and generated deliverables.">
+      <Panel title="Search knowledge" description="Ask a question or enter technical terms. Search covers your documents, shared references, research, and generated deliverables.">
         <form onSubmit={submit} className="space-y-4">
+          <Field label="Search query">
+            <Input required maxLength={2000} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Enter technical terms or a question" />
+          </Field>
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Project">
+            <Field label="Limit to a project" hint="Leave this on all knowledge to search without choosing a project.">
               <Select value={projectId} onChange={(e) => { setProjectId(e.target.value); setDocumentId(""); setResults(null); setLastSearch(null); }}>
+                <option value="">All knowledge</option>
                 {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </Select>
-            </Field>
-            <Field label="Search query">
-              <Input required maxLength={2000} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Enter technical terms or a question" />
             </Field>
             <Field label="Document">
               <Select value={documentId} onChange={(e) => setDocumentId(e.target.value)}>
@@ -162,8 +155,11 @@ export function KnowledgeSearch({
                   variant="outline"
                   size="sm"
                   loading={index.pending}
-                  disabled={!project || Boolean(project.archived_at) || data.chunks === 0}
-                  onClick={() => void index.run(() => post<{ indexed: number }>(`/knowledge/index/${projectId}`), "Search index updated.")}
+                  disabled={Boolean(project?.archived_at) || data.chunks === 0}
+                  onClick={() => void index.run(
+                    () => post<{ indexed: number }>(projectId ? `/knowledge/index/${projectId}` : "/knowledge/index"),
+                    "Search index updated.",
+                  )}
                 >
                   <RefreshCw /> Update index
                 </Button>

@@ -59,7 +59,7 @@ export function ProductsTab() {
             )}
             {data.items.length === 0 ? (
               <Card>
-                <EmptyState icon={PackageSearch} title="No product recommendations" description="Run a complete solution workflow to research products and technologies for this project." />
+                <EmptyState icon={PackageSearch} title="No product recommendations" description="Ask a product question above to research products and technologies." />
               </Card>
             ) : (
               <>

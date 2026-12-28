@@ -12,7 +12,7 @@ class ProjectFields(StrictModel):
     name: str = Field(min_length=1, max_length=200)
     customer_name: str = Field(default="", max_length=200)
     description: str = Field(default="", max_length=10000)
-    domain: str = Field(min_length=1, max_length=80)
+    domain: str = Field(default="infrastructure", min_length=1, max_length=80)
     additional_domains: list[str] = Field(default_factory=list, max_length=10)
     objectives: list[ShortText] = Field(default_factory=list, max_length=30)
     requirements_text: str = Field(default="", max_length=50000)

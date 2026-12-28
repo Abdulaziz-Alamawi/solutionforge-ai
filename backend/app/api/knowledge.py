@@ -11,7 +11,7 @@ from app.database.session import get_db
 from app.exports.render import load_export, render_csv, render_docx, render_pdf, render_xlsx
 from app.models import User
 from app.providers import get_ai, get_provider
-from app.retrieval.service import evaluate_retrieval, retrieve
+from app.retrieval.service import evaluate_retrieval, retrieve, scope_user
 from app.schemas.auth import StrictModel
 from app.usage_management.budget import UsageContext
 
@@ -19,7 +19,7 @@ router = APIRouter(tags=["Knowledge and exports"])
 
 
 class SearchRequest(StrictModel):
-    project_id: str
+    project_id: str | None = None
     query: str = Field(min_length=1, max_length=2000)
     source_types: list[str] = Field(default_factory=list, max_length=10)
     document_id: str | None = None
@@ -30,14 +30,14 @@ class SearchRequest(StrictModel):
 
 @router.post("/knowledge/search")
 def search(body: SearchRequest, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    project = owned_project(db, user, body.project_id)
+    project = owned_project(db, user, body.project_id) if body.project_id else None
     vector = None
     model = None
     if body.semantic:
         check_rate("ai", user.id, get_settings().ai_rate_limit)
         get_provider().require_available()
         vectors, model = get_ai().embeddings(
-            UsageContext(user.id, user.organization_id, project.id, None, "retrieval"),
+            UsageContext(user.id, user.organization_id, project.id if project else None, None, "retrieval"),
             [body.query],
         )
         vector = vectors[0]
@@ -49,6 +49,7 @@ def search(body: SearchRequest, user: User = Depends(current_user), db: Session 
         query_vector=vector,
         embedding_model=model,
         matching_only=not body.semantic,
+        scope=None if project else scope_user(user),
     )
     response = {"items": results, "mode": "hybrid" if body.semantic else "keyword"}
     if body.relevant_chunk_ids:
@@ -56,6 +57,26 @@ def search(body: SearchRequest, user: User = Depends(current_user), db: Session 
             [r["chunk_id"] for r in results], set(body.relevant_chunk_ids), k=min(5, body.limit)
         )
     return response
+
+
+def _index_counts(db: Session, base) -> dict:
+    from sqlalchemy import func
+
+    total = db.scalar(select(func.count()).select_from(base)) or 0
+    embedded = db.scalar(
+        select(func.count()).select_from(base).where(base.c.embedding_model.is_not(None))
+    ) or 0
+    return {"chunks": total, "embedded": embedded}
+
+
+@router.post("/knowledge/index")
+def index_workspace(user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    check_rate("ai", user.id, get_settings().ai_rate_limit)
+    get_provider().require_available()
+    from app.retrieval.service import embed_workspace
+
+    count = embed_workspace(UsageContext(user.id, user.organization_id, None, None, "retrieval"))
+    return {"indexed": count}
 
 
 @router.post("/knowledge/index/{project_id}")
@@ -69,19 +90,19 @@ def index_project(project_id: str, user: User = Depends(current_user), db: Sessi
     return {"indexed": count}
 
 
+@router.get("/knowledge/status")
+def workspace_index_status(user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    from app.retrieval.service import scope_user as user_scope
+
+    return _index_counts(db, user_scope(user).subquery())
+
+
 @router.get("/knowledge/status/{project_id}")
 def index_status(project_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    from sqlalchemy import func
-
     from app.retrieval.service import scope_query
 
     project = owned_project(db, user, project_id)
-    base = scope_query(project).subquery()
-    total = db.scalar(select(func.count()).select_from(base)) or 0
-    embedded = db.scalar(
-        select(func.count()).select_from(base).where(base.c.embedding_model.is_not(None))
-    ) or 0
-    return {"chunks": total, "embedded": embedded}
+    return _index_counts(db, scope_query(project).subquery())
 
 
 @router.get("/projects/{project_id}/exports/{format}")

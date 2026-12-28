@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowUpRight, FolderKanban, Plus } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
 import { useAllProjects } from "@/hooks/use-projects";
 import { useApi } from "@/hooks/use-api";
 import type { Project } from "@/types/api";
-import { Card, Panel } from "@/components/ui/card";
+import { Panel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/form";
-import { Alert, EmptyState, StatusBadge } from "@/components/ui/feedback";
+import { Alert, StatusBadge } from "@/components/ui/feedback";
 import { PageHeader, Resource } from "@/components/shared/resource";
 import { ProjectProvider, useProject } from "./project-context";
 import { RequirementsTab } from "@/features/deliverables/requirements";
@@ -18,35 +18,37 @@ import { ProductsTab } from "@/features/deliverables/products";
 import { BOMTab } from "@/features/deliverables/bom";
 import { ProposalTab } from "@/features/deliverables/proposal";
 import { LaunchAnalysis } from "@/features/workflows/launch-analysis";
+import { SectionStart, type ModuleKind } from "./section-start";
 import { projectUrl } from "@/lib/utils";
 
-export type ModuleKind = "requirements" | "architecture" | "products" | "bom" | "proposal";
+export type { ModuleKind };
 
 const modules: Record<ModuleKind, { title: string; description: string }> = {
   requirements: {
     title: "RFP Analysis",
-    description: "Extract customer requirements, trace their sources, and identify missing information and contradictions.",
+    description: "Paste an RFP or upload the document, then review extracted requirements, sources, and gaps.",
   },
   architecture: {
     title: "Solution Architect",
-    description: "Review and refine solution designs, component relationships, and architecture diagrams.",
+    description: "Describe the solution to design, then review the architecture, components, and diagrams.",
   },
   products: {
     title: "Product Research",
-    description: "Compare recommended products and inspect the evidence supporting each recommendation.",
+    description: "Ask a product or technology question, then compare recommendations and supporting evidence.",
   },
   bom: {
     title: "Bill of Materials",
-    description: "Manage quantities, pricing evidence, and cost estimates for each project.",
+    description: "Describe what needs a cost estimate, then review quantities, pricing evidence, and totals.",
   },
   proposal: {
     title: "Proposals",
-    description: "Edit, review, and export technical proposals and their version history.",
+    description: "Describe what the proposal should cover, then edit, review, and export the draft.",
   },
 };
 
 export function ModulePage({ kind }: { kind: ModuleKind }) {
   const params = useSearchParams();
+  const pathname = usePathname();
   const router = useRouter();
   const projects = useAllProjects(true);
   const requested = params.get("project");
@@ -54,49 +56,46 @@ export function ModulePage({ kind }: { kind: ModuleKind }) {
 
   return (
     <>
-      <PageHeader
-        title={config.title}
-        description={config.description}
-        actions={<Button asChild variant="outline"><Link href="/new-solution"><Plus /> New solution</Link></Button>}
-      />
+      <PageHeader title={config.title} description={config.description} />
       <Resource query={projects}>
         {(items) => {
-          const selected = requested || items.find((project) => !project.archived_at)?.id || items[0]?.id;
-          if (!selected) {
-            return (
-              <Card>
-                <EmptyState
-                  icon={FolderKanban}
-                  title="No projects available"
-                  description="Create a project to begin working on this type of deliverable."
-                  action={<Button asChild><Link href="/new-solution"><Plus /> New solution</Link></Button>}
-                />
-              </Card>
-            );
-          }
+          const selected = requested || "";
           return (
             <div className="space-y-5">
-              <Panel contentClassName="p-4">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-                  <Field label="Project" className="w-full sm:max-w-md">
-                    <Select
-                      value={selected}
-                      onChange={(event) => router.push(`?project=${encodeURIComponent(event.target.value)}`, { scroll: false })}
-                    >
-                      {!items.some((project) => project.id === selected) && <option value={selected}>Requested project</option>}
-                      {items.map((project) => (
-                        <option key={project.id} value={project.id}>
-                          {project.name}{project.customer_name ? ` — ${project.customer_name}` : ""}{project.archived_at ? " (archived)" : ""}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Button asChild variant="outline">
-                    <Link href={projectUrl(selected, kind)}>Open project workspace <ArrowUpRight /></Link>
-                  </Button>
-                </div>
-              </Panel>
-              <SelectedProject key={selected} id={selected} kind={kind} />
+              <SectionStart
+                kind={kind}
+                projects={items}
+                onStarted={(projectId) => router.push(`?project=${encodeURIComponent(projectId)}`, { scroll: false })}
+              />
+              {items.length > 0 && (
+                <Panel contentClassName="p-4">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+                    <Field label="Previous work" className="w-full sm:max-w-md">
+                      <Select
+                        value={selected}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          router.push(value ? `${pathname}?project=${encodeURIComponent(value)}` : pathname, { scroll: false });
+                        }}
+                      >
+                        <option value="">Choose previous work</option>
+                        {selected && !items.some((project) => project.id === selected) && <option value={selected}>Requested project</option>}
+                        {items.map((project) => (
+                          <option key={project.id} value={project.id}>
+                            {project.name}{project.customer_name ? ` — ${project.customer_name}` : ""}{project.archived_at ? " (archived)" : ""}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    {selected && (
+                      <Button asChild variant="outline">
+                        <Link href={projectUrl(selected, kind)}>Open project workspace <ArrowUpRight /></Link>
+                      </Button>
+                    )}
+                  </div>
+                </Panel>
+              )}
+              {selected ? <SelectedProject key={selected} id={selected} kind={kind} /> : null}
             </div>
           );
         }}

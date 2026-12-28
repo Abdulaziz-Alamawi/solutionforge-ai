@@ -139,7 +139,7 @@ export function RequirementsTab({ includeAnalysis = false }: { includeAnalysis?:
             <>
               <Panel title={`Requirements matrix (${data.items.length})`} description="Extracted requirements are distinguished from the original statements in your documents." contentClassName="p-0">
                 {data.items.length === 0 ? (
-                  <EmptyState icon={FileSearch} title="No extracted requirements" description="Start an AI analysis to extract and classify requirements from this project's documents." />
+                  <EmptyState icon={FileSearch} title="No extracted requirements" description="Paste an RFP or upload a document above to extract and classify requirements." />
                 ) : (
                   <>
                     <div className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_180px_180px]">

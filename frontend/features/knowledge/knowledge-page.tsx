@@ -22,7 +22,7 @@ export function KnowledgePage() {
 
   return (
     <>
-      <PageHeader title="Knowledge Base" description="Manage private technical references and retrieve source material for your projects." />
+      <PageHeader title="Knowledge Base" description="Search technical references with a question, and manage the documents those answers come from." />
       <Tabs
         label="Knowledge base"
         value={tab}
@@ -33,23 +33,21 @@ export function KnowledgePage() {
         ]}
       >
         {tab === "search" ? (
-          <Resource query={projects}>
-            {(items) => (
-              <Resource query={documents}>
-                {(docs) => <KnowledgeSearch projects={items.filter((project) => !project.archived_at)} documents={docs.items} onPreview={setPreview} />}
-              </Resource>
-            )}
-          </Resource>
-        ) : (
-          <Resource query={projects}>
-            {() => (
-              <DocumentManager
-                knowledge
-                editable={trial.data?.status === "active"}
-                projectNames={names}
+          <Resource query={documents}>
+            {(docs) => (
+              <KnowledgeSearch
+                projects={(projects.data || []).filter((project) => !project.archived_at)}
+                documents={docs.items}
+                onPreview={setPreview}
               />
             )}
           </Resource>
+        ) : (
+          <DocumentManager
+            knowledge
+            editable={trial.data?.status === "active"}
+            projectNames={names}
+          />
         )}
       </Tabs>
       {preview && <DocumentPreview id={preview} onClose={() => setPreview(null)} />}

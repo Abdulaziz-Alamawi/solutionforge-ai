@@ -82,6 +82,12 @@ def test_csrf(user):
     assert response.status_code == 403
 
 
+def test_project_create_defaults_domain(user):
+    response = user.post("/api/v1/projects", json={"name": "Direct question", "requirements_text": "Research current rack servers."})
+    assert response.status_code == 201, response.text
+    assert response.json()["domain"] == "infrastructure"
+
+
 def test_project_lifecycle_and_limits(user):
     first = create_project(user, idempotency_key="project-key-1")
     duplicate = create_project(user, idempotency_key="project-key-1")
@@ -152,6 +158,9 @@ def test_document_formats(user, project, kind):
     search = user.post("/api/v1/knowledge/search", json={"project_id": project["id"], "query": "server"})
     assert search.status_code == 200, search.text
     assert any(item["document_id"] == doc["id"] for item in search.json()["items"])
+    workspace = user.post("/api/v1/knowledge/search", json={"query": "server"})
+    assert workspace.status_code == 200, workspace.text
+    assert any(item["document_id"] == doc["id"] for item in workspace.json()["items"])
 
 
 def test_invalid_documents(user, project):

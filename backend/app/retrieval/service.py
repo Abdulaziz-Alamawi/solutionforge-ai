@@ -6,7 +6,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.database.session import session_scope
-from app.models import DocumentChunk, Project
+from app.models import DocumentChunk, Project, User
 from app.providers import get_ai
 from app.retrieval.chunking import split_text
 from app.usage_management.budget import UsageContext
@@ -40,6 +40,13 @@ def scope_query(project: Project):
         DocumentChunk.owner_id == project.owner_id,
         DocumentChunk.organization_id == project.organization_id,
         or_(DocumentChunk.project_id == project.id, DocumentChunk.project_id.is_(None)),
+    )
+
+
+def scope_user(user: User):
+    return select(DocumentChunk).where(
+        DocumentChunk.owner_id == user.id,
+        DocumentChunk.organization_id == user.organization_id,
     )
 
 
@@ -77,6 +84,19 @@ def index_text(
     return len(chunks)
 
 
+def _embed_pending(ctx: UsageContext, pending: list[tuple[str, str]]) -> int:
+    if not pending:
+        return 0
+    vectors, actual_model = get_ai().embeddings(ctx, [content for _, content in pending])
+    with session_scope() as db:
+        for (chunk_id, _), vector in zip(pending, vectors):
+            chunk = db.get(DocumentChunk, chunk_id)
+            if chunk:
+                chunk.embedding = vector
+                chunk.embedding_model = actual_model
+    return len(pending)
+
+
 def embed_project(ctx: UsageContext) -> int:
     from app.providers.models import choose_model
 
@@ -93,16 +113,26 @@ def embed_project(ctx: UsageContext) -> int:
             )
         ).all()
         pending = [(c.id, c.content) for c in chunks]
-    if not pending:
-        return 0
-    vectors, actual_model = get_ai().embeddings(ctx, [content for _, content in pending])
+    return _embed_pending(ctx, pending)
+
+
+def embed_workspace(ctx: UsageContext) -> int:
+    from app.providers.models import choose_model
+
+    model = choose_model("embedding").model
     with session_scope() as db:
-        for (chunk_id, _), vector in zip(pending, vectors):
-            chunk = db.get(DocumentChunk, chunk_id)
-            if chunk:
-                chunk.embedding = vector
-                chunk.embedding_model = actual_model
-    return len(pending)
+        user = db.get(User, ctx.user_id)
+        if not user or user.organization_id != ctx.organization_id:
+            from app.core.errors import not_found
+
+            raise not_found("User")
+        chunks = db.scalars(
+            scope_user(user).where(
+                or_(DocumentChunk.embedding.is_(None), DocumentChunk.embedding_model != model)
+            )
+        ).all()
+        pending = [(c.id, c.content) for c in chunks]
+    return _embed_pending(ctx, pending)
 
 
 def cosine(a, b) -> float:
@@ -134,7 +164,7 @@ def chunk_result(chunk: DocumentChunk, score: float) -> dict:
 
 def retrieve(
     db: Session,
-    project: Project,
+    project: Project | None,
     query: str,
     *,
     limit: int = 12,
@@ -143,8 +173,14 @@ def retrieve(
     query_vector: list[float] | None = None,
     embedding_model: str | None = None,
     matching_only: bool = False,
+    scope=None,
 ) -> list[dict]:
-    stmt = scope_query(project)
+    if scope is None:
+        if project is None:
+            raise ValueError("A project or retrieval scope is required.")
+        stmt = scope_query(project)
+    else:
+        stmt = scope
     if source_types:
         stmt = stmt.where(DocumentChunk.source_type.in_(source_types))
     if document_id:

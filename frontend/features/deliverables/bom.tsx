@@ -145,7 +145,7 @@ export function BOMTab() {
                   </TBody>
                 </Table>
               ) : (
-                <EmptyState icon={ListChecks} title="No bill of materials" description="Run a complete solution workflow or add cost items manually." compact />
+                <EmptyState icon={ListChecks} title="No bill of materials" description="Describe what should be estimated above, or add cost items manually." compact />
               )}
             </Panel>
 
