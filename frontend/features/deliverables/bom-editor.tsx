@@ -9,7 +9,7 @@ import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Alert } from "@/components/ui/feedback";
 import { ErrorState } from "@/components/shared/resource";
 import { useAction } from "@/components/shared/actions";
-import { CurrencyField, CurrencyOptions } from "@/features/projects/project-fields";
+import { currencyLabel, lineCurrencies } from "@/features/projects/project-fields";
 
 export function bomInput(item: BOMInput): BOMInput {
   return {
@@ -48,6 +48,7 @@ export function BOMEditor({
   onClose: () => void;
 }) {
   const original: BOMItem | null = index === null ? null : bom.items[index];
+  const choices = lineCurrencies(currency);
   const [item, setItem] = useState<BOMInput>(() => original ? bomInput(original) : {
     category: "",
     vendor: "",
@@ -57,7 +58,7 @@ export function BOMEditor({
     quantity: 1,
     unit: "unit",
     unit_price: null,
-    currency,
+    currency: choices[0],
     price_source: "",
     price_status: "unavailable",
     cost_type: "one_time",
@@ -108,7 +109,6 @@ export function BOMEditor({
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !action.pending) onClose(); }} title={original ? `Edit item ${original.item_number}` : "Add BOM item"} description="The server calculates extended prices and totals when you save." className="max-w-3xl">
       <form onSubmit={save} className="space-y-4">
-        <CurrencyOptions />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Product"><Input maxLength={300} value={item.product} onChange={(e) => change({ product: e.target.value })} /></Field>
           <Field label="Vendor"><Input maxLength={300} value={item.vendor} onChange={(e) => change({ vendor: e.target.value })} /></Field>
@@ -135,7 +135,11 @@ export function BOMEditor({
               }}
             />
           </Field>
-          <CurrencyField value={item.currency} onChange={(value) => change({ currency: value })} />
+          <Field label="Currency" hint="Use a currency this project accepts. SAR and USD are totaled separately.">
+            <Select value={choices.includes(item.currency) ? item.currency : choices[0]} onChange={(event) => change({ currency: event.target.value })}>
+              {choices.map((code) => <option key={code} value={code}>{code}</option>)}
+            </Select>
+          </Field>
           <Field label="Price status">
             <Select value={item.price_status} onChange={(e) => change({ price_status: e.target.value as PriceStatus })}>
               {original?.price_status === "verified" && <option value="verified">Verified price</option>}
@@ -180,7 +184,7 @@ export function BOMEditor({
           <Field label="Assumptions" className="sm:col-span-2"><Textarea rows={2} maxLength={5000} value={item.assumptions} onChange={(e) => change({ assumptions: e.target.value })} /></Field>
           <Field label="Notes" className="sm:col-span-2"><Textarea rows={2} maxLength={5000} value={item.notes} onChange={(e) => change({ notes: e.target.value })} /></Field>
         </div>
-        {item.currency !== currency && <Alert tone="warning">This currency differs from the project currency ({currency}). The item will be excluded from project totals.</Alert>}
+        {!choices.includes(item.currency) && <Alert tone="warning">This currency is not accepted for the project ({currencyLabel(currency)}). The item will be excluded from totals.</Alert>}
         <Alert tone="warning">Saving changes marks existing deliverables as requiring a new review.</Alert>
         <ErrorState error={action.error} />
         <div className="flex justify-end gap-2">

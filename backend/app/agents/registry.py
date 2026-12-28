@@ -198,7 +198,7 @@ add(
     "cost_estimation", "Cost Estimation",
     "Prepare the bill of materials and identify pricing evidence.",
     "List required components, quantities, licensing, and implementation services. "
-    "Use the project currency unless a source specifies another currency. "
+    "The project accepts SAR, USD, or both. Use only an accepted currency, and keep SAR and USD as separate prices. "
     "Include a price only if it is explicitly present in supplied sources or user-provided information. "
     "Set price_source to the supporting source ID. Use user_provided for prices supplied by the user. "
     "If no price is available, set unit_price to null and price_status to unavailable. "

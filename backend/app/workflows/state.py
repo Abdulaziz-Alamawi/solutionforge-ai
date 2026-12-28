@@ -11,7 +11,7 @@ class WorkflowState(BaseModel):
     selected_domain: str
     additional_domains: list[str] = Field(default_factory=list)
     description: str = ""
-    currency: str = "USD"
+    currency: str = "SAR"
     uploaded_documents: list[dict[str, Any]] = Field(default_factory=list)
     requirements_text: str = ""
     extracted_requirements: list[dict[str, Any]] = Field(default_factory=list)

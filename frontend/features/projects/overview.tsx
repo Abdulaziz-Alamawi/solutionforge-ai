@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, Pencil } from "lucide-react";
 import { useProject } from "./project-context";
-import { BasicProjectFields, DomainSelect, ListTextField, projectFields, validateProject } from "./project-fields";
+import { BasicProjectFields, DomainSelect, ListTextField, currencyLabel, projectFields, validateProject } from "./project-fields";
 import { useApi } from "@/hooks/use-api";
 import { patch } from "@/services/api";
 import type { Domain, Items } from "@/types/api";
@@ -118,7 +118,7 @@ export function OverviewTab() {
               {[
                 ["Customer", project.customer_name || "Not specified"],
                 ["Primary domain", domainName(project.domain)],
-                ["Currency", project.currency],
+                ["Currency", currencyLabel(project.currency)],
                 ["Created", formatDate(project.created_at)],
                 ["Last updated", formatDate(project.updated_at, true)],
                 ["Status", project.archived_at ? "Archived" : humanize(project.status)],

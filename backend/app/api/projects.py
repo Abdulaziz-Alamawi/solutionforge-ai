@@ -97,6 +97,8 @@ def update_project(
         raise AppError(422, "invalid_input", "Project fields cannot be null.")
     for key, value in changes.items():
         setattr(project, key, value)
+    if "currency" in changes:
+        refresh_project_currency(db, project)
     if changes and project.status != "draft":
         from app.services.revisions import invalidate_project
 
@@ -104,6 +106,47 @@ def update_project(
     log_activity(db, user, "project.updated", f"Updated project {project.name}.", project)
     db.commit()
     return project_response(project)
+
+
+def refresh_project_currency(db: Session, project: Project) -> None:
+    """Recount stored prices in the project's accepted currencies without calling an AI provider."""
+    run = db.scalar(
+        select(WorkflowRun).where(WorkflowRun.project_id == project.id).order_by(WorkflowRun.created_at.desc())
+    )
+    if not run or not run.state:
+        return
+    from app.evaluation.rules import validate_deliverables
+    from app.models import QAEvaluation
+    from app.usage_management.platform import get_platform
+    from app.workflows.persistence import save_bom
+    from app.workflows.state import WorkflowState
+
+    state = WorkflowState.model_validate(run.state)
+    state.currency = project.currency
+    if state.bom:
+        calculated = save_bom(db, project.id, state.bom, project.currency, run.id)
+        state.cost_estimates = calculated["summary"]
+    if state.validation_results is not None or state.bom:
+        validation = validate_deliverables(state, get_platform(db).qa_min_score)
+        state.validation_results = validation
+        recorded = db.scalar(
+            select(QAEvaluation)
+            .where(
+                QAEvaluation.project_id == project.id,
+                QAEvaluation.workflow_id == run.id,
+                QAEvaluation.kind == "validation",
+                QAEvaluation.dimension == "final_validation",
+            )
+            .order_by(QAEvaluation.created_at.desc())
+        )
+        if recorded:
+            recorded.findings = validation["issues"]
+            recorded.passed = validation["passed"]
+            recorded.score = round(100 * sum(check["passed"] for check in validation["checks"]) / len(validation["checks"]), 2)
+            recorded.severity = "none" if validation["passed"] else "critical"
+            recorded.recommended_correction = "" if validation["passed"] else "Correct the validation issues."
+            recorded.evidence = ["Recounted after the project currency changed. No new AI analysis was run."]
+    run.state = state.model_dump(mode="json")
 
 
 def ensure_idle(db: Session, project_id: str) -> None:

@@ -117,10 +117,21 @@ def bom_table(data: dict) -> list[list[str]]:
 
 
 def cost_table(data: dict) -> list[list[str]]:
-    summary = data["bom"]["summary"]
-    return [["Cost", summary["currency"]]] + [
-        [label, f"{summary['totals'][key]:,.2f}"] for key, label in TOTAL_LABELS.items()
-    ]
+    rows = [["Cost", "Amount", "Currency"]]
+    for code, group in currency_groups(data["bom"]["summary"]):
+        for key, label in TOTAL_LABELS.items():
+            rows.append([label, f"{group['totals'][key]:,.2f}", code])
+    return rows
+
+
+def currency_groups(summary: dict):
+    groups = summary.get("totals_by_currency") or {
+        summary["currency"]: {
+            "totals": summary["totals"],
+            "optional_totals": summary.get("optional_totals", {}),
+        }
+    }
+    return list(groups.items())
 
 
 def section_blocks(data: dict):
@@ -294,8 +305,9 @@ def render_xlsx(data: dict) -> bytes:
     costs = workbook.create_sheet("Cost Summary")
     summary = data["bom"]["summary"]
     costs.append(["Cost", "Required", "Optional", "Currency"])
-    for key, label in TOTAL_LABELS.items():
-        costs.append([label, summary["totals"][key], summary["optional_totals"][key], summary["currency"]])
+    for code, group in currency_groups(summary):
+        for key, label in TOTAL_LABELS.items():
+            costs.append([label, group["totals"][key], group["optional_totals"][key], code])
     costs.append([])
     costs.append(["Estimate status", summary["status"]])
     costs.append(["Notice", summary["disclaimer"]])

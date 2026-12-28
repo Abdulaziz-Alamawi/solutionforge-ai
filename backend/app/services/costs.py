@@ -20,7 +20,7 @@ class BOMInput(StrictModel):
     quantity: Decimal | None = Field(default=None, ge=0, le=Decimal("100000000"))
     unit: str = Field(default="unit", max_length=40)
     unit_price: Decimal | None = Field(default=None, ge=0, le=Decimal("100000000000"))
-    currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
+    currency: str = Field(default="SAR", pattern=r"^(SAR|USD)$")
     price_source: str = Field(default="", max_length=2000)
     price_status: PriceStatus = "unavailable"
     cost_type: Literal["one_time", "recurring"] = "one_time"
@@ -72,9 +72,11 @@ def calculate_bom(items: list[dict], currency: str) -> dict:
             "first_year": Decimal(0),
         }
 
-    totals = empty_totals()
-    optional_totals = empty_totals()
-    by_status: dict[str, Decimal] = defaultdict(Decimal)
+    accepted = accepted_currencies(currency)
+    buckets = {
+        code: {"totals": empty_totals(), "optional": empty_totals(), "by_status": defaultdict(Decimal)}
+        for code in accepted
+    }
     missing = 0
 
     for index, original in enumerate(items, 1):
@@ -102,11 +104,13 @@ def calculate_bom(items: list[dict], currency: str) -> dict:
             issue(index, "inconsistent_price", "A price was entered but marked unavailable.")
             valid = False
 
-        if item.get("currency") != currency:
+        item_currency = item.get("currency")
+        if item_currency not in accepted:
+            accepted_label = " and ".join(accepted)
             issue(
                 index,
                 "currency_mismatch",
-                f"Currency {item.get('currency')} differs from project currency {currency}. "
+                f"Currency {item_currency} is not accepted for this project ({accepted_label}). "
                 "This item is excluded from totals; no exchange rate was applied.",
             )
             valid = False
@@ -137,7 +141,8 @@ def calculate_bom(items: list[dict], currency: str) -> dict:
         if extended is None:
             continue
 
-        target = optional_totals if item.get("optional") else totals
+        bucket = buckets[item_currency]
+        target = bucket["optional"] if item.get("optional") else bucket["totals"]
         if cost_type == "recurring":
             annual = extended * (12 if recurrence == "monthly" else 1)
             target["recurring_annual"] += annual
@@ -158,7 +163,7 @@ def calculate_bom(items: list[dict], currency: str) -> dict:
         if item.get("is_implementation"):
             target["implementation"] += first_year
         if not item.get("optional"):
-            by_status[item["price_status"]] += first_year
+            bucket["by_status"][item["price_status"]] += first_year
 
     incomplete = any(
         item["extended_price"] is None and not item.get("optional")
@@ -177,19 +182,42 @@ def calculate_bom(items: list[dict], currency: str) -> dict:
         status = "indicative"
     else:
         status = "verified"
+    def publish(values: dict[str, Decimal]) -> dict[str, float]:
+        return {key: float(money(value)) for key, value in values.items()}
+
+    by_currency = {
+        code: {
+            "totals": publish(bucket["totals"]),
+            "optional_totals": publish(bucket["optional"]),
+            "by_price_status": {key: float(money(value)) for key, value in bucket["by_status"].items()},
+        }
+        for code, bucket in buckets.items()
+    }
+    primary = by_currency[accepted[0]]
     return {
         "items": calculated,
         "summary": {
-            "currency": currency,
+            "currency": currency if currency in {"SAR", "USD", "SAR,USD"} else accepted[0],
+            "currencies": accepted,
             "status": status,
-            "totals": {k: float(money(v)) for k, v in totals.items()},
-            "optional_totals": {k: float(money(v)) for k, v in optional_totals.items()},
-            "by_price_status": {k: float(money(v)) for k, v in by_status.items()},
+            "totals": primary["totals"],
+            "optional_totals": primary["optional_totals"],
+            "totals_by_currency": by_currency,
+            "by_price_status": primary["by_price_status"] if len(accepted) == 1 else {},
             "missing_prices": missing,
             "issues": issues,
-            "disclaimer": "Estimates are not official quotations. Missing prices are excluded from totals and require a quotation.",
+            "disclaimer": "Estimates are not official quotations. Each currency is totaled separately, and missing prices require a quotation.",
         },
     }
+
+
+def accepted_currencies(currency: str) -> list[str]:
+    """Return the currencies a project accepts, without converting between them."""
+    if currency == "SAR,USD":
+        return ["SAR", "USD"]
+    if isinstance(currency, str) and re.fullmatch(r"[A-Z]{3}", currency):
+        return [currency]
+    return ["SAR"]
 
 
 def normalize(text: str) -> str:

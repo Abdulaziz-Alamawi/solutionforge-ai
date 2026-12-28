@@ -17,7 +17,7 @@ class ProjectFields(StrictModel):
     objectives: list[ShortText] = Field(default_factory=list, max_length=30)
     requirements_text: str = Field(default="", max_length=50000)
     constraints: list[ShortText] = Field(default_factory=list, max_length=30)
-    currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
+    currency: str = Field(default="SAR", pattern=r"^(SAR|USD|SAR,USD)$")
 
     @field_validator("domain")
     @classmethod
@@ -48,7 +48,7 @@ class ProjectUpdate(StrictModel):
     objectives: list[ShortText] | None = Field(default=None, max_length=30)
     requirements_text: str | None = Field(default=None, max_length=50000)
     constraints: list[ShortText] | None = Field(default=None, max_length=30)
-    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    currency: str | None = Field(default=None, pattern=r"^(SAR|USD|SAR,USD)$")
 
     @field_validator("domain")
     @classmethod

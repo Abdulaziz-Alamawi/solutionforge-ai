@@ -123,6 +123,24 @@ def test_cost_calculations():
     assert summary["status"] == "incomplete"
 
 
+def test_dual_currency_totals():
+    result = calculate_bom(
+        [
+            item(currency="SAR", quantity=2, unit_price=10),
+            item(product="Dollar item", currency="USD", quantity=3, unit_price=4),
+            item(product="Other", currency="EUR", quantity=1, unit_price=9),
+        ],
+        "SAR,USD",
+    )
+    summary = result["summary"]
+    assert summary["totals_by_currency"]["SAR"]["totals"]["first_year"] == 20
+    assert summary["totals_by_currency"]["USD"]["totals"]["first_year"] == 12
+    assert summary["totals"]["first_year"] == 20
+    mismatch = [issue for issue in summary["issues"] if issue["code"] == "currency_mismatch"]
+    assert len(mismatch) == 1
+    assert mismatch[0]["message"].startswith("Currency EUR")
+
+
 def test_cost_validation():
     result = calculate_bom(
         [item(), item(), item(product="Negative", quantity=-1), item(product="Euro", currency="EUR")],

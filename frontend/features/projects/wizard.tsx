@@ -43,10 +43,10 @@ export function WizardPage() {
       </Resource>
     );
   }
-  return <Wizard key="new" currency={user.preferences?.default_currency || "USD"} />;
+  return <Wizard key="new" currency={user.preferences?.default_currency || "SAR"} />;
 }
 
-function Wizard({ initial, currency = "USD" }: { initial?: Project; currency?: string }) {
+function Wizard({ initial, currency = "SAR" }: { initial?: Project; currency?: string }) {
   const router = useRouter();
   const notify = useToast();
   const domains = useApi<Items<Domain>>("/domains");
@@ -110,8 +110,8 @@ function Wizard({ initial, currency = "USD" }: { initial?: Project; currency?: s
         action.setError(new Error("Enter a project name."));
         return;
       }
-      if (!/^[A-Z]{3}$/.test(fields.currency)) {
-        action.setError(new Error("Enter a three-letter currency code."));
+      if (!["SAR", "USD", "SAR,USD"].includes(fields.currency)) {
+        action.setError(new Error("Choose SAR, USD, or both."));
         return;
       }
       action.setError(null);

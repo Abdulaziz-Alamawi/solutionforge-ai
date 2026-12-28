@@ -20,7 +20,7 @@ class Project(Record, Base):
     objectives: Mapped[list] = mapped_column(JSONType, default=list)
     requirements_text: Mapped[str] = mapped_column(Text, default="")
     constraints: Mapped[list] = mapped_column(JSONType, default=list)
-    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    currency: Mapped[str] = mapped_column(String(16), default="SAR")
     status: Mapped[str] = mapped_column(String(40), default="draft", index=True)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(100), nullable=True)

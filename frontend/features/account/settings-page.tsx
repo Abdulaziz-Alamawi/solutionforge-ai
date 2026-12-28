@@ -12,7 +12,7 @@ import { Field, Input } from "@/components/ui/form";
 import { Badge, StatusBadge } from "@/components/ui/feedback";
 import { ErrorState, PageHeader } from "@/components/shared/resource";
 import { useAction } from "@/components/shared/actions";
-import { CurrencyField, CurrencyOptions } from "@/features/projects/project-fields";
+import { CurrencyField } from "@/features/projects/project-fields";
 import { PASSWORD_HINT, passwordError } from "@/features/auth/password";
 import { humanize } from "@/lib/utils";
 
@@ -21,7 +21,7 @@ export function SettingsPage() {
   const [profile, setProfile] = useState({
     full_name: user.full_name,
     organization_name: user.organization_name,
-    default_currency: user.preferences?.default_currency || "USD",
+    default_currency: user.preferences?.default_currency || "SAR",
   });
   const [passwords, setPasswords] = useState({ current: "", next: "", confirmation: "" });
   const saveProfile = useAction();
@@ -66,7 +66,6 @@ export function SettingsPage() {
         <div className="space-y-6">
           <Panel title="Profile and preferences">
             <form onSubmit={submitProfile} className="space-y-4">
-              <CurrencyOptions />
               <ErrorState error={saveProfile.error} />
               <Field label="Full name">
                 <Input required maxLength={200} autoComplete="name" value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} />

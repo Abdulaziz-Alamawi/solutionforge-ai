@@ -5,29 +5,29 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import type { Domain, ProjectFields } from "@/types/api";
 import { lines } from "@/lib/utils";
 
-export const CURRENCIES = ["USD", "EUR", "GBP", "SAR", "AED", "QAR", "KWD", "BHD", "OMR", "EGP", "CAD", "AUD", "CHF", "JPY", "CNY", "INR", "SGD", "ZAR"];
+export const PROJECT_CURRENCIES = [
+  { value: "SAR", label: "Saudi riyal (SAR)" },
+  { value: "USD", label: "US dollar (USD)" },
+  { value: "SAR,USD", label: "Saudi riyal and US dollar" },
+];
 
-export function CurrencyField({ value, onChange, label = "Currency" }: { value: string; onChange: (value: string) => void; label?: string }) {
-  return (
-    <Field label={label} hint="Three-letter currency code, for example USD, EUR, or SAR.">
-      <Input
-        required
-        list="solutionforge-currencies"
-        pattern="[A-Z]{3}"
-        minLength={3}
-        maxLength={3}
-        value={value}
-        onChange={(event) => onChange(event.target.value.toUpperCase())}
-      />
-    </Field>
-  );
+export function currencyLabel(value: string) {
+  return PROJECT_CURRENCIES.find((currency) => currency.value === value)?.label || value;
 }
 
-export function CurrencyOptions() {
+export function lineCurrencies(projectCurrency: string) {
+  if (projectCurrency === "SAR,USD") return ["SAR", "USD"];
+  return projectCurrency === "USD" ? ["USD"] : ["SAR"];
+}
+
+export function CurrencyField({ value, onChange, label = "Currency" }: { value: string; onChange: (value: string) => void; label?: string }) {
+  const selected = PROJECT_CURRENCIES.some((currency) => currency.value === value) ? value : "SAR";
   return (
-    <datalist id="solutionforge-currencies">
-      {CURRENCIES.map((currency) => <option key={currency} value={currency} />)}
-    </datalist>
+    <Field label={label} hint="A project can use SAR, USD, or both. Prices stay in the currency they were entered in.">
+      <Select required value={selected} onChange={(event) => onChange(event.target.value)} aria-label={label}>
+        {PROJECT_CURRENCIES.map((currency) => <option key={currency.value} value={currency.value}>{currency.label}</option>)}
+      </Select>
+    </Field>
   );
 }
 
@@ -40,7 +40,6 @@ export function BasicProjectFields({
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <CurrencyOptions />
       <Field label="Project name" className="sm:col-span-2">
         <Input required maxLength={200} value={value.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="Enter a descriptive project name" />
       </Field>
@@ -119,7 +118,7 @@ export function projectFields(project: ProjectFields): ProjectFields {
 export function validateProject(fields: ProjectFields): string | null {
   if (!fields.name.trim()) return "Enter a project name.";
   if (!fields.domain) return "Select a technology domain.";
-  if (!/^[A-Z]{3}$/.test(fields.currency)) return "Enter a three-letter currency code.";
+  if (!["SAR", "USD", "SAR,USD"].includes(fields.currency)) return "Choose SAR, USD, or both.";
   for (const [name, values] of [["objectives", fields.objectives], ["constraints", fields.constraints]] as const) {
     if (values.length > 30) return `Enter no more than 30 ${name}.`;
     if (values.some((value) => value.length > 2000)) return `Each entry in ${name} must contain at most 2,000 characters.`;

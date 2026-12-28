@@ -85,7 +85,7 @@ class ChangePasswordRequest(BaseModel):
 class ProfileUpdate(StrictModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=200)
     organization_name: str | None = Field(default=None, min_length=1, max_length=200)
-    default_currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] | None = None
+    default_currency: Annotated[str, Field(pattern=r"^(SAR|USD|SAR,USD)$")] | None = None
 
 
 class UserResponse(BaseModel):

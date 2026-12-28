@@ -124,11 +124,19 @@ export interface CostTotals {
   first_year: number;
 }
 
+export interface CurrencyCostSummary {
+  totals: CostTotals;
+  optional_totals: CostTotals;
+  by_price_status: Record<string, number>;
+}
+
 export interface BOMSummary {
   currency: string;
+  currencies?: string[];
   status: string;
   totals: CostTotals;
   optional_totals: CostTotals;
+  totals_by_currency?: Record<string, CurrencyCostSummary>;
   by_price_status: Record<string, number>;
   missing_prices: number;
   issues: { item_number: number | null; code: string; message: string; severity: string }[];

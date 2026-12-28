@@ -5,7 +5,8 @@ import { Download, Eye, ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { useProject } from "@/features/projects/project-context";
 import { useApi } from "@/hooks/use-api";
 import { put } from "@/services/api";
-import type { BOMItem, BOMResponse, CostTotals } from "@/types/deliverables";
+import type { BOMItem, BOMResponse, BOMSummary, CostTotals, CurrencyCostSummary } from "@/types/deliverables";
+import { currencyLabel } from "@/features/projects/project-fields";
 import type { WorkflowDetail } from "@/types/api";
 import { Card, Panel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,17 @@ const totalLabels: [keyof CostTotals, string][] = [
   ["first_year", "First-year total"],
 ];
 
+function currencyGroups(summary: BOMSummary): [string, CurrencyCostSummary][] {
+  if (summary.totals_by_currency && Object.keys(summary.totals_by_currency).length) {
+    return Object.entries(summary.totals_by_currency);
+  }
+  return [[summary.currency, {
+    totals: summary.totals,
+    optional_totals: summary.optional_totals,
+    by_price_status: summary.by_price_status,
+  }]];
+}
+
 export function priceLabel(status: string) {
   if (status === "verified") return "Verified price";
   if (status === "unavailable") return "Price unavailable";
@@ -46,7 +58,7 @@ export function BOMTab() {
     <Resource query={query}>
       {(bom) => {
         const { summary } = bom;
-        const money = (value: number | null) => formatMoney(value, summary.currency);
+        const groups = currencyGroups(summary);
         const costs = workflow.data?.agent_results.cost_estimation;
         return (
           <div className="space-y-5">
@@ -67,14 +79,19 @@ export function BOMTab() {
               {summary.missing_prices > 0 && ` ${summary.missing_prices} ${summary.missing_prices === 1 ? "item requires" : "items require"} a quotation.`}
             </Alert>
 
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {totalLabels.map(([key, label]) => (
-                <Card key={key} className={key === "first_year" ? "border-indigo-200 bg-indigo-50/60 p-4" : "p-4"}>
-                  <p className="text-xs font-medium text-slate-500">{label}</p>
-                  <p className="mt-2 text-lg font-semibold break-words text-slate-950 tabular-nums">{money(summary.totals[key])}</p>
-                </Card>
-              ))}
-            </div>
+            {groups.map(([currency, group]) => (
+              <section key={currency} className="space-y-3">
+                <h3 className="text-sm font-semibold text-slate-700">{currencyLabel(currency)}</h3>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  {totalLabels.map(([key, label]) => (
+                    <Card key={key} className={key === "first_year" ? "border-indigo-200 bg-indigo-50/60 p-4" : "p-4"}>
+                      <p className="text-xs font-medium text-slate-500">{label}</p>
+                      <p className="mt-2 text-lg font-semibold break-words text-slate-950 tabular-nums">{formatMoney(group.totals[key], currency)}</p>
+                    </Card>
+                  ))}
+                </div>
+              </section>
+            ))}
 
             <Panel title={`Line items (${bom.items.length})`} description="Optional components are excluded from the main totals." contentClassName="p-0">
               {bom.items.length ? (
@@ -149,32 +166,32 @@ export function BOMTab() {
               </Panel>
             )}
 
-            {bom.items.length > 0 && (
-              <div className="grid gap-5 lg:grid-cols-2">
-                <Panel title="First-year costs by price status" description="Required components only.">
-                  {Object.keys(summary.by_price_status).length ? (
+            {bom.items.length > 0 && groups.map(([currency, group]) => (
+              <div key={currency} className="grid gap-5 lg:grid-cols-2">
+                <Panel title={`First-year costs by price status · ${currency}`} description="Required components only. This currency is not converted.">
+                  {Object.keys(group.by_price_status).length ? (
                     <dl className="space-y-3">
-                      {Object.entries(summary.by_price_status).map(([status, value]) => (
+                      {Object.entries(group.by_price_status).map(([status, value]) => (
                         <div key={status} className="flex items-center justify-between gap-3 text-sm">
                           <dt><StatusBadge status={status} label={priceLabel(status)} /></dt>
-                          <dd className="font-medium tabular-nums">{money(value)}</dd>
+                          <dd className="font-medium tabular-nums">{formatMoney(value, currency)}</dd>
                         </div>
                       ))}
                     </dl>
-                  ) : <p className="text-sm text-slate-500">No calculated costs are available.</p>}
+                  ) : <p className="text-sm text-slate-500">No calculated {currency} costs are available.</p>}
                 </Panel>
-                <Panel title="Optional components" description="Calculated separately from required costs.">
+                <Panel title={`Optional components · ${currency}`} description="Calculated separately from required costs.">
                   <dl className="space-y-3 text-sm">
                     {(["one_time", "recurring_annual", "first_year"] as const).map((key) => (
                       <div key={key} className="flex justify-between gap-3">
                         <dt className="text-slate-600">{totalLabels.find(([name]) => name === key)?.[1]}</dt>
-                        <dd className="font-medium tabular-nums">{money(summary.optional_totals[key])}</dd>
+                        <dd className="font-medium tabular-nums">{formatMoney(group.optional_totals[key], currency)}</dd>
                       </div>
                     ))}
                   </dl>
                 </Panel>
               </div>
-            )}
+            ))}
 
             {costs && (
               <Panel title="Cost assumptions recorded by AI">
