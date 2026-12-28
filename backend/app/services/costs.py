@@ -74,7 +74,13 @@ def calculate_bom(items: list[dict], currency: str) -> dict:
 
     accepted = accepted_currencies(currency)
     buckets = {
-        code: {"totals": empty_totals(), "optional": empty_totals(), "by_status": defaultdict(Decimal)}
+        code: {
+            "totals": empty_totals(),
+            "optional": empty_totals(),
+            "by_status": defaultdict(Decimal),
+            "priced_required": False,
+            "priced_optional": False,
+        }
         for code in accepted
     }
     missing = 0
@@ -162,7 +168,10 @@ def calculate_bom(items: list[dict], currency: str) -> dict:
             first_year = extended
         if item.get("is_implementation"):
             target["implementation"] += first_year
-        if not item.get("optional"):
+        if item.get("optional"):
+            bucket["priced_optional"] = True
+        else:
+            bucket["priced_required"] = True
             bucket["by_status"][item["price_status"]] += first_year
 
     incomplete = any(
@@ -182,13 +191,15 @@ def calculate_bom(items: list[dict], currency: str) -> dict:
         status = "indicative"
     else:
         status = "verified"
-    def publish(values: dict[str, Decimal]) -> dict[str, float]:
+    def publish(values: dict[str, Decimal], priced: bool) -> dict[str, float | None]:
+        if not priced:
+            return {key: None for key in values}
         return {key: float(money(value)) for key, value in values.items()}
 
     by_currency = {
         code: {
-            "totals": publish(bucket["totals"]),
-            "optional_totals": publish(bucket["optional"]),
+            "totals": publish(bucket["totals"], bucket["priced_required"]),
+            "optional_totals": publish(bucket["optional"], bucket["priced_optional"]),
             "by_price_status": {key: float(money(value)) for key, value in bucket["by_status"].items()},
         }
         for code, bucket in buckets.items()

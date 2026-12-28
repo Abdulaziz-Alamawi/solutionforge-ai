@@ -115,13 +115,13 @@ export interface BOMItem extends BOMInput {
 }
 
 export interface CostTotals {
-  one_time: number;
-  recurring_annual: number;
-  capex: number;
-  opex_one_time: number;
-  opex_annual: number;
-  implementation: number;
-  first_year: number;
+  one_time: number | null;
+  recurring_annual: number | null;
+  capex: number | null;
+  opex_one_time: number | null;
+  opex_annual: number | null;
+  implementation: number | null;
+  first_year: number | null;
 }
 
 export interface CurrencyCostSummary {

@@ -120,8 +120,14 @@ def cost_table(data: dict) -> list[list[str]]:
     rows = [["Cost", "Amount", "Currency"]]
     for code, group in currency_groups(data["bom"]["summary"]):
         for key, label in TOTAL_LABELS.items():
-            rows.append([label, f"{group['totals'][key]:,.2f}", code])
+            rows.append([label, format_total(group["totals"][key]), code])
     return rows
+
+
+def format_total(value) -> str:
+    if value is None:
+        return "Quotation required"
+    return f"{value:,.2f}"
 
 
 def currency_groups(summary: dict):
@@ -307,7 +313,12 @@ def render_xlsx(data: dict) -> bytes:
     costs.append(["Cost", "Required", "Optional", "Currency"])
     for code, group in currency_groups(summary):
         for key, label in TOTAL_LABELS.items():
-            costs.append([label, group["totals"][key], group["optional_totals"][key], code])
+            costs.append([
+                label,
+                group["totals"][key] if group["totals"][key] is not None else "Quotation required",
+                group["optional_totals"][key] if group["optional_totals"][key] is not None else "Quotation required",
+                code,
+            ])
     costs.append([])
     costs.append(["Estimate status", summary["status"]])
     costs.append(["Notice", summary["disclaimer"]])

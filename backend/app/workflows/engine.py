@@ -36,6 +36,27 @@ from app.providers import get_ai
 from app.research.providers import research
 from app.retrieval.service import chunk_result, embed_project, index_text, retrieve, scope_query
 from app.services.costs import calculate_bom, verify_ai_prices
+
+_AGENT_ALIASES = {
+    "cost estimator": "cost_estimation",
+    "cost_estimator": "cost_estimation",
+    "cost estimation": "cost_estimation",
+    "bom agent": "cost_estimation",
+    "solution architect": "solution_architect",
+    "project planning": "project_planning",
+    "proposal writer": "proposal_writer",
+}
+
+
+def revision_target(value: str) -> str:
+    raw = (value or "").strip()
+    if raw in REGISTRY:
+        return raw
+    key = raw.lower().replace("-", " ").replace("_", " ")
+    if key in _AGENT_ALIASES:
+        return _AGENT_ALIASES[key]
+    underscored = key.replace(" ", "_")
+    return underscored if underscored in REGISTRY else raw
 from app.usage_management.budget import UsageContext, check_execution_allowed
 from app.usage_management.platform import get_platform
 from app.workflows.checkpoints import DatabaseSaver
@@ -597,7 +618,7 @@ class WorkflowEngine:
             targets = set()
             feedback: dict[str, list[str]] = {}
             for finding in failed:
-                target = finding.get("responsible_agent", "")
+                target = revision_target(finding.get("responsible_agent", ""))
                 if target not in REGISTRY or target in ("orchestrator", "quality_assurance", "final_validation"):
                     target = "proposal_writer"
                 targets.add(target)

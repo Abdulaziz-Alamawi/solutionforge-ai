@@ -235,7 +235,9 @@ add(
     "Independently check requirement coverage, technical correctness, source reliability, completeness, consistency, "
     "feasibility, cost accuracy, traceability, proposal quality, and compliance. "
     "Return exactly one evaluation for each dimension. Score from 0 to 100 and cite evidence. "
-    "Set responsible_agent to the agent that should correct the issue. "
+    "Set responsible_agent to the agent key that should correct the issue, such as solution_architect or cost_estimation. "
+    "If the sources contain no line-item prices, cost accuracy may note that quotations are required. "
+    "Do not fail cost accuracy only because a budget exists and line prices are unavailable, provided no price was invented and unpriced totals are not shown as a real zero. "
     "Use critical severity for unsupported claims that could mislead the customer, serious omissions, or unsafe designs. "
     "Do not approve poor work.",
     s.QAOutput, "quality", tier="advanced",

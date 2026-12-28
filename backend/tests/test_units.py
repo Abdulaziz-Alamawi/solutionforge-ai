@@ -141,6 +141,45 @@ def test_dual_currency_totals():
     assert mismatch[0]["message"].startswith("Currency EUR")
 
 
+def test_unpriced_totals_are_not_zero():
+    result = calculate_bom(
+        [item(unit_price=None, price_status="unavailable"), item(product="Optional", optional=True, unit_price=None, price_status="unavailable")],
+        "SAR",
+    )
+    summary = result["summary"]
+    assert summary["status"] == "incomplete"
+    assert summary["totals"]["first_year"] is None
+    assert summary["optional_totals"]["first_year"] is None
+    assert summary["missing_prices"] == 2
+
+
+def test_missing_prices_do_not_fail_quality_review():
+    from app.evaluation.rules import validate_deliverables
+    from app.workflows.state import WorkflowState
+
+    state = WorkflowState(
+        project_id="p",
+        user_id="u",
+        organization_id="o",
+        project_name="Sample",
+        selected_domain="infrastructure",
+        currency="SAR",
+        bom=[item(unit_price=None, price_status="unavailable")],
+        agent_results={
+            "quality_assurance": {
+                "evaluations": [
+                    {"dimension": "cost_accuracy", "passed": False},
+                    {"dimension": "completeness", "passed": True},
+                ]
+            }
+        },
+    )
+    result = validate_deliverables(state, 70)
+    quality = next(check for check in result["checks"] if check["name"] == "quality_review")
+    assert quality["passed"]
+    assert "quotations are required" in quality["message"]
+
+
 def test_cost_validation():
     result = calculate_bom(
         [item(), item(), item(product="Negative", quantity=-1), item(product="Euro", currency="EUR")],

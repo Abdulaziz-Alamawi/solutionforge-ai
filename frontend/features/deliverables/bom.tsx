@@ -86,7 +86,7 @@ export function BOMTab() {
                   {totalLabels.map(([key, label]) => (
                     <Card key={key} className={key === "first_year" ? "border-indigo-200 bg-indigo-50/60 p-4" : "p-4"}>
                       <p className="text-xs font-medium text-slate-500">{label}</p>
-                      <p className="mt-2 text-lg font-semibold break-words text-slate-950 tabular-nums">{formatMoney(group.totals[key], currency)}</p>
+                      <p className="mt-2 text-lg font-semibold break-words text-slate-950 tabular-nums">{group.totals[key] === null ? "Quotation required" : formatMoney(group.totals[key], currency)}</p>
                     </Card>
                   ))}
                 </div>
@@ -185,7 +185,7 @@ export function BOMTab() {
                     {(["one_time", "recurring_annual", "first_year"] as const).map((key) => (
                       <div key={key} className="flex justify-between gap-3">
                         <dt className="text-slate-600">{totalLabels.find(([name]) => name === key)?.[1]}</dt>
-                        <dd className="font-medium tabular-nums">{formatMoney(group.optional_totals[key], currency)}</dd>
+                        <dd className="font-medium tabular-nums">{group.optional_totals[key] === null ? "Quotation required" : formatMoney(group.optional_totals[key], currency)}</dd>
                       </div>
                     ))}
                   </dl>

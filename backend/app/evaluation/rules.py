@@ -196,12 +196,29 @@ def validate_deliverables(state: WorkflowState, threshold: float) -> dict:
 
     qa = state.agent_results.get("quality_assurance", {}).get("evaluations", [])
     failed_qa = [e for e in qa if not e.get("passed", False)]
-    check(
-        "quality_review",
-        bool(qa) and not failed_qa,
-        "Independent quality review passed." if qa and not failed_qa
-        else "Quality review failed or is missing: " + ", ".join(e["dimension"] for e in failed_qa),
+    prices_unavailable = bool(calculated["items"]) and all(
+        item.get("unit_price") is None for item in calculated["items"]
     )
+    blocking_qa = [
+        evaluation for evaluation in failed_qa
+        if not (evaluation.get("dimension") == "cost_accuracy" and prices_unavailable)
+    ]
+    if not qa:
+        quality_message = "Quality review failed or is missing: quality review"
+        quality_passed = False
+    elif blocking_qa:
+        quality_message = "Quality review failed or is missing: " + ", ".join(e["dimension"] for e in blocking_qa)
+        quality_passed = False
+    elif prices_unavailable and any(e.get("dimension") == "cost_accuracy" for e in failed_qa):
+        quality_message = (
+            "Quality review passed. The cost estimate stays incomplete because line-item prices "
+            "are unavailable and quotations are required."
+        )
+        quality_passed = True
+    else:
+        quality_message = "Independent quality review passed."
+        quality_passed = True
+    check("quality_review", quality_passed, quality_message)
 
     assumptions = next((s["content"] for s in sections if s["number"] == 14), "")
     check("assumptions", bool(assumptions.strip()), "Assumptions are disclosed." if assumptions.strip() else "Assumptions are missing.")
