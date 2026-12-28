@@ -4,13 +4,13 @@ import { useRef, useState, type FormEvent } from "react";
 import { Play } from "lucide-react";
 import { useApi } from "@/hooks/use-api";
 import { ApiError, patch, post } from "@/services/api";
-import type { Domain, Items, Project, Trial, Workflow, WorkflowMode } from "@/types/api";
+import type { Project, Trial, Workflow, WorkflowMode } from "@/types/api";
 import { Panel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/form";
 import { ErrorState } from "@/components/shared/resource";
 import { useAction } from "@/components/shared/actions";
-import { CurrencyField, DomainSelect } from "./project-fields";
+import { CurrencyField } from "./project-fields";
 import { uniqueId } from "@/lib/utils";
 
 export type ModuleKind = "requirements" | "architecture" | "products" | "bom" | "proposal";
@@ -28,44 +28,40 @@ const starters: Record<
     mode: WorkflowMode;
     allowFile: boolean;
     askCurrency: boolean;
-    askDomain: boolean;
     requirePrompt: boolean;
   }
 > = {
   requirements: {
     title: "Analyze an RFP",
-    description: "Paste the customer requirements or upload the RFP. Analysis starts from that content.",
+    description: "Paste the requirements or upload the RFP, then start. Results appear on this page.",
     promptLabel: "RFP requirements",
     promptPlaceholder: "Paste the requirements, constraints, and questions from the RFP.",
     submitLabel: "Analyze RFP",
     mode: "analysis",
     allowFile: true,
     askCurrency: false,
-    askDomain: true,
     requirePrompt: false,
   },
   architecture: {
     title: "Design a solution",
-    description: "Describe the solution the architect should design, including the environment, constraints, and expected outcome.",
+    description: "Describe the solution, including the environment, constraints, and expected outcome.",
     promptLabel: "Solution to design",
     promptPlaceholder: "Example: Design a highly available virtualization platform for 200 users with offsite backup.",
     submitLabel: "Design solution",
     mode: "full",
     allowFile: false,
     askCurrency: false,
-    askDomain: true,
     requirePrompt: true,
   },
   products: {
     title: "Ask product research",
-    description: "Ask a product or technology question. Research starts from that question.",
+    description: "Ask one product or technology question.",
     promptLabel: "Product or technology question",
     promptPlaceholder: "Example: Which rack servers fit a 3-node virtualization cluster with 10 GbE?",
     submitLabel: "Research products",
     mode: "full",
     allowFile: false,
     askCurrency: false,
-    askDomain: true,
     requirePrompt: true,
   },
   bom: {
@@ -77,19 +73,17 @@ const starters: Record<
     mode: "full",
     allowFile: false,
     askCurrency: true,
-    askDomain: true,
     requirePrompt: true,
   },
   proposal: {
     title: "Draft a proposal",
-    description: "Describe the solution the proposal should cover. The draft is generated from that brief.",
+    description: "Describe what the proposal should cover.",
     promptLabel: "What should the proposal cover?",
     promptPlaceholder: "Example: A technical proposal for replacing the customer storage platform and adding backup.",
     submitLabel: "Draft proposal",
     mode: "full",
     allowFile: true,
     askCurrency: false,
-    askDomain: true,
     requirePrompt: false,
   },
 };
@@ -109,10 +103,8 @@ export function SectionStart({
   onStarted: (projectId: string) => void;
 }) {
   const config = starters[kind];
-  const domains = useApi<Items<Domain>>("/domains");
   const trial = useApi<Trial>("/trial/status");
   const [prompt, setPrompt] = useState("");
-  const [domain, setDomain] = useState("infrastructure");
   const [currency, setCurrency] = useState("SAR");
   const [file, setFile] = useState<File | null>(null);
   const action = useAction();
@@ -124,7 +116,7 @@ export function SectionStart({
   async function createOrReuse(): Promise<Project> {
     const body = {
       name: projectName(kind, prompt, file),
-      domain: domain || "infrastructure",
+      domain: "infrastructure",
       description: prompt.trim().slice(0, 10000),
       requirements_text: prompt.trim(),
       currency: config.askCurrency ? currency : "SAR",
@@ -140,7 +132,7 @@ export function SectionStart({
       const combined = [existing.requirements_text.trim(), prompt.trim()].filter(Boolean).join("\n\n").slice(0, 50000);
       return patch<Project>(`/projects/${existing.id}`, {
         requirements_text: combined,
-        domain: domain || existing.domain,
+        domain: existing.domain || "infrastructure",
         ...(config.askCurrency ? { currency } : {}),
         ...(prompt.trim() ? { description: prompt.trim().slice(0, 10000) } : {}),
       });
@@ -199,7 +191,7 @@ export function SectionStart({
           />
         </Field>
         {config.allowFile && (
-          <Field label="Document" hint="Optional when requirements are pasted. Supported formats: PDF, DOCX, XLSX, CSV, and TXT.">
+          <Field label="Document" hint="Optional when text is pasted. PDF, DOCX, XLSX, CSV, or TXT.">
             <Input
               type="file"
               accept=".pdf,.docx,.xlsx,.csv,.txt"
@@ -207,24 +199,12 @@ export function SectionStart({
             />
           </Field>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {config.askDomain && (
-            <Field label="Technology domain" hint="Used to choose the specialist agents. Enterprise Infrastructure is the default.">
-              <DomainSelect
-                domains={domains.data?.items || [{ key: "infrastructure", name: "Enterprise Infrastructure", description: "", agents: [] }]}
-                value={domain}
-                onChange={setDomain}
-              />
-            </Field>
-          )}
-          {config.askCurrency && <CurrencyField value={currency} onChange={setCurrency} />}
-        </div>
+        {config.askCurrency && <CurrencyField value={currency} onChange={setCurrency} />}
         {trial.data && (
           <p className="text-xs text-slate-500">
             {trial.data.analyses.remaining} of {trial.data.analyses.limit} analyses remaining.
           </p>
         )}
-        <ErrorState error={domains.error} retry={domains.reload} />
         <ErrorState error={trial.error} retry={trial.reload} />
         <ErrorState error={action.error} />
         <div className="flex justify-end">

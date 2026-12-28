@@ -11,7 +11,7 @@ import { Checkbox, Field, Input, Select } from "@/components/ui/form";
 import { Alert, Badge, EmptyState } from "@/components/ui/feedback";
 import { ErrorState, Resource } from "@/components/shared/resource";
 import { useAction } from "@/components/shared/actions";
-import { ExternalSource, TextBlock } from "@/components/shared/data-view";
+import { Disclosure, ExternalSource, TextBlock } from "@/components/shared/data-view";
 import { humanize } from "@/lib/utils";
 
 interface SearchResult {
@@ -93,81 +93,77 @@ export function KnowledgeSearch({
 
   return (
     <div className="space-y-5">
-      <Panel title="Search knowledge" description="Ask a question or enter technical terms. Search covers your documents, shared references, research, and generated deliverables.">
+      <Panel title="Search knowledge" description="Ask a question. Results appear below.">
         <form onSubmit={submit} className="space-y-4">
-          <Field label="Search query">
-            <Input required maxLength={2000} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Enter technical terms or a question" />
+          <Field label="Question">
+            <Input required maxLength={2000} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Enter a question or technical terms" />
           </Field>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Limit to a project" hint="Leave this on all knowledge to search without choosing a project.">
-              <Select value={projectId} onChange={(e) => { setProjectId(e.target.value); setDocumentId(""); setResults(null); setLastSearch(null); }}>
-                <option value="">All knowledge</option>
-                {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </Select>
-            </Field>
-            <Field label="Document">
-              <Select value={documentId} onChange={(e) => setDocumentId(e.target.value)}>
-                <option value="">All documents and sources</option>
-                {availableDocuments.map((doc) => <option key={doc.id} value={doc.id}>{doc.filename}</option>)}
-              </Select>
-            </Field>
-            <Field label="Maximum results">
-              <Select value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
-                {[5, 10, 20, 50].map((value) => <option key={value} value={value}>{value}</option>)}
-              </Select>
-            </Field>
-          </div>
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium text-slate-800">Source types</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {sourceTypes.map((type) => (
-                <Checkbox
-                  key={type}
-                  label={humanize(type)}
-                  checked={sources.includes(type)}
-                  onCheckedChange={(checked) => setSources((current) => checked ? [...current, type] : current.filter((item) => item !== type))}
-                />
-              ))}
+          <Disclosure title="More search options">
+            <div className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Limit to a project" hint="Leave this on all knowledge to search without choosing a project.">
+                  <Select value={projectId} onChange={(e) => { setProjectId(e.target.value); setDocumentId(""); setResults(null); setLastSearch(null); }}>
+                    <option value="">All knowledge</option>
+                    {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Document">
+                  <Select value={documentId} onChange={(e) => setDocumentId(e.target.value)}>
+                    <option value="">All documents and sources</option>
+                    {availableDocuments.map((doc) => <option key={doc.id} value={doc.id}>{doc.filename}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Maximum results">
+                  <Select value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
+                    {[5, 10, 20, 50].map((value) => <option key={value} value={value}>{value}</option>)}
+                  </Select>
+                </Field>
+              </div>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium text-slate-800">Source types</legend>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {sourceTypes.map((type) => (
+                    <Checkbox
+                      key={type}
+                      label={humanize(type)}
+                      checked={sources.includes(type)}
+                      onCheckedChange={(checked) => setSources((current) => checked ? [...current, type] : current.filter((item) => item !== type))}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+              <Checkbox label="Use semantic search (uses AI embeddings and consumes usage allowance)" checked={semantic} onCheckedChange={setSemantic} />
+              <Resource query={status}>
+                {(data) => (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <Database className="size-5 text-indigo-600" />
+                      <p className="text-sm text-slate-600">{data.embedded} of {data.chunks} content chunks indexed</p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      loading={index.pending}
+                      disabled={Boolean(project?.archived_at) || data.chunks === 0}
+                      onClick={() => void index.run(
+                        () => post<{ indexed: number }>(projectId ? `/knowledge/index/${projectId}` : "/knowledge/index"),
+                        "Search index updated.",
+                      )}
+                    >
+                      <RefreshCw /> Update index
+                    </Button>
+                  </div>
+                )}
+              </Resource>
+              <ErrorState error={index.error} />
             </div>
-            <p className="mt-2 text-xs text-slate-500">Leave all source types unselected to search every type.</p>
-          </fieldset>
-          <Checkbox label="Use semantic search (uses AI embeddings and consumes usage allowance)" checked={semantic} onCheckedChange={setSemantic} />
+          </Disclosure>
           <ErrorState error={search.error} />
           <div className="flex justify-end">
             <Button type="submit" loading={search.pending} disabled={!query.trim()}><Search /> Search</Button>
           </div>
         </form>
-      </Panel>
-
-      <Panel title="Search index" description="Generate embeddings for documents that are not yet indexed for semantic search.">
-        <Resource query={status}>
-          {(data) => (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <Database className="size-5 text-indigo-600" />
-                  <div>
-                    <p className="text-sm font-medium">{data.embedded} of {data.chunks} content chunks indexed</p>
-                    <p className="text-xs text-slate-500">Indexing consumes AI usage allowance.</p>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  loading={index.pending}
-                  disabled={Boolean(project?.archived_at) || data.chunks === 0}
-                  onClick={() => void index.run(
-                    () => post<{ indexed: number }>(projectId ? `/knowledge/index/${projectId}` : "/knowledge/index"),
-                    "Search index updated.",
-                  )}
-                >
-                  <RefreshCw /> Update index
-                </Button>
-              </div>
-              <ErrorState error={index.error} />
-            </div>
-          )}
-        </Resource>
       </Panel>
 
       {results && (

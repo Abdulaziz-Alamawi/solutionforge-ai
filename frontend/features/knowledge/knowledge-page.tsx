@@ -22,7 +22,7 @@ export function KnowledgePage() {
 
   return (
     <>
-      <PageHeader title="Knowledge Base" description="Search technical references with a question, and manage the documents those answers come from." />
+      <PageHeader title="Knowledge Base" description="Ask a question. Search results appear on this page." />
       <Tabs
         label="Knowledge base"
         value={tab}

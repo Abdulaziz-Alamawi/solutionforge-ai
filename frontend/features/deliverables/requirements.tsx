@@ -108,7 +108,7 @@ export function RequirementsTab({ includeAnalysis = false }: { includeAnalysis?:
         <Resource query={workflow}>
           {(data) => {
             const rfp = data.agent_results.rfp_analyst;
-            if (!rfp) return <Alert>The latest workflow has not yet produced an RFP analysis.</Alert>;
+            if (!rfp) return <Alert>Results will appear here when the analysis finishes.</Alert>;
             return (
               <div className="space-y-5">
                 <Panel title="RFP summary"><TextBlock>{String(rfp.summary || "")}</TextBlock></Panel>
