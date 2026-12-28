@@ -31,9 +31,18 @@ export function QualityTab() {
             <Panel title="Final validation" description="Validation results for the latest workflow.">
               {data.validation_results ? (
                 <div className="space-y-4">
-                  <Alert tone={data.validation_results.passed ? "success" : "danger"} title={data.validation_results.passed ? "Validation passed" : "Validation failed"}>
+                  <Alert tone={data.validation_results.passed ? (data.validation_results.notes?.length ? "warning" : "success") : "danger"} title={data.validation_results.passed ? (data.validation_results.notes?.length ? "Validation passed with notes" : "Validation passed") : "Validation failed"}>
                     Minimum quality score: {data.validation_results.threshold}.
                   </Alert>
+                  {data.validation_results.notes && data.validation_results.notes.length > 0 && (
+                    <Alert tone="warning" title="Missing required documents">
+                      <ul className="mt-2 list-disc space-y-1 pl-5">
+                        {data.validation_results.notes.map((note) => (
+                          <li key={note}>{note}</li>
+                        ))}
+                      </ul>
+                    </Alert>
+                  )}
                   <ul className="divide-y divide-slate-100">
                     {data.validation_results.checks.map((check, index) => (
                       <li key={index} className="flex gap-3 py-3">

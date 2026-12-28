@@ -118,6 +118,72 @@ def score_qa(result: dict, threshold: float) -> dict:
     return result
 
 
+_PRODUCT_DEFECT = re.compile(
+    r"invent(?:ed|s|ing)?|fabricat\w*|guessed price|incorrect|miscalculat\w*|"
+    r"wrong (?:total|price|currency)|currency mismatch|contradict\w*|unsafe|"
+    r"claimed compliance|claims compliance|presented as (?:a )?fact|"
+    r"unsupported claim|omits? the|omitted|failed to (?:include|carry|cover|address)|"
+    r"does not (?:include|cover|trace|address)|proposal omits",
+    re.I,
+)
+_MISSING_DOCUMENT = re.compile(
+    r"compliance matrix|named configurations?|project references?|"
+    r"qualifying project|maintenance plan|financial offer|quotation|"
+    r"supplier(?:-backed| evidence| artifact| commitment)?|"
+    r"configuration evidence|not demonstrated|not supplied|not confirmed|"
+    r"no confirmed|unconfirmed|without quantities|validity|"
+    r"not commitment-ready|maintenance windows?|staffing commitments?|"
+    r"required documents?|bid artifacts?|lack(?:s|ing)? .{0,40}evidence",
+    re.I,
+)
+_INVENTED_ARTIFACT = re.compile(
+    r"compliance matrix is (?:attached|complete|included|enclosed)|"
+    r"financial offer is (?:attached|enclosed|included)|"
+    r"(?:project )?references are (?:attached|included|enclosed)|"
+    r"we (?:attach|enclose|include) (?:the )?(?:compliance matrix|financial offer|"
+    r"project references|maintenance plan)",
+    re.I,
+)
+
+
+def _evaluation_text(evaluation: dict) -> str:
+    parts: list[str] = []
+    for key in ("findings", "evidence"):
+        values = evaluation.get(key) or []
+        if isinstance(values, list):
+            parts.extend(str(value) for value in values)
+        elif values:
+            parts.append(str(values))
+    correction = evaluation.get("recommended_correction") or ""
+    if correction:
+        parts.append(str(correction))
+    return " ".join(parts)
+
+
+def _proposal_text(state: WorkflowState) -> str:
+    proposal = state.agent_results.get("proposal_writer") or state.proposal_draft or {}
+    sections = proposal.get("sections") or []
+    return "\n".join(str(section.get("content") or "") for section in sections)
+
+
+def missing_document_failure(evaluation: dict, state: WorkflowState) -> bool:
+    """True when a failed review is about absent bid documents, not a product defect."""
+    text = _evaluation_text(evaluation)
+    if not text.strip() or _PRODUCT_DEFECT.search(text):
+        return False
+    if _INVENTED_ARTIFACT.search(_proposal_text(state)):
+        return False
+    return bool(_MISSING_DOCUMENT.search(text))
+
+
+def missing_document_notes(evaluation: dict) -> list[str]:
+    notes = [str(finding).strip() for finding in evaluation.get("findings") or [] if str(finding).strip()]
+    if notes:
+        return notes
+    dimension = str(evaluation.get("dimension") or "quality").replace("_", " ")
+    return [f"Required documents or confirmations are missing for {dimension}."]
+
+
 def validate_deliverables(state: WorkflowState, threshold: float) -> dict:
     checks: list[dict] = []
 
@@ -199,21 +265,39 @@ def validate_deliverables(state: WorkflowState, threshold: float) -> dict:
     prices_unavailable = bool(calculated["items"]) and all(
         item.get("unit_price") is None for item in calculated["items"]
     )
-    blocking_qa = [
-        evaluation for evaluation in failed_qa
-        if not (evaluation.get("dimension") == "cost_accuracy" and prices_unavailable)
-    ]
+    notes: list[str] = []
+    blocking_qa = []
+    for evaluation in failed_qa:
+        evaluation_text = _evaluation_text(evaluation)
+        invented_price = evaluation.get("dimension") == "cost_accuracy" and bool(
+            _PRODUCT_DEFECT.search(evaluation_text)
+        )
+        if evaluation.get("dimension") == "cost_accuracy" and prices_unavailable and not invented_price:
+            notes.append(
+                "Line-item prices are unavailable and quotations are required."
+            )
+            continue
+        if missing_document_failure(evaluation, state):
+            notes.extend(missing_document_notes(evaluation))
+            continue
+        blocking_qa.append(evaluation)
+    notes = list(dict.fromkeys(notes))
     if not qa:
         quality_message = "Quality review failed or is missing: quality review"
         quality_passed = False
     elif blocking_qa:
         quality_message = "Quality review failed or is missing: " + ", ".join(e["dimension"] for e in blocking_qa)
         quality_passed = False
-    elif prices_unavailable and any(e.get("dimension") == "cost_accuracy" for e in failed_qa):
+    elif notes:
         quality_message = (
-            "Quality review passed. The cost estimate stays incomplete because line-item prices "
-            "are unavailable and quotations are required."
+            "Quality review passed with notes. Required documents or confirmations are missing "
+            "and are listed as notes."
         )
+        if prices_unavailable and any(e.get("dimension") == "cost_accuracy" for e in failed_qa):
+            quality_message += (
+                " The cost estimate stays incomplete because line-item prices "
+                "are unavailable and quotations are required."
+            )
         quality_passed = True
     else:
         quality_message = "Independent quality review passed."
@@ -227,5 +311,6 @@ def validate_deliverables(state: WorkflowState, threshold: float) -> dict:
         "passed": all(c["passed"] for c in checks),
         "checks": checks,
         "issues": [c["message"] for c in checks if not c["passed"]],
+        "notes": notes,
         "threshold": threshold,
     }

@@ -81,6 +81,15 @@ export function AnalysisTab({ initialMode = "full" }: { initialMode?: WorkflowMo
                   {aiErrorMessage(selected.error)}
                 </Alert>
               )}
+              {detail.data?.validation_results?.notes && detail.data.validation_results.notes.length > 0 && (
+                <Alert tone="warning" title="Missing required documents">
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
+                    {detail.data.validation_results.notes.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                </Alert>
+              )}
               {selected.cancel_requested && selected.status === "running" && <Alert tone="warning">Cancellation requested. The workflow will stop at its next checkpoint.</Alert>}
               {!project.archived_at && (
                 <div className="flex flex-wrap gap-2 empty:hidden">

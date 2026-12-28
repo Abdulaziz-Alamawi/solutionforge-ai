@@ -133,6 +133,7 @@ export interface Validation {
   passed: boolean;
   checks: { name: string; passed: boolean; message: string }[];
   issues: string[];
+  notes?: string[];
   threshold: number;
 }
 

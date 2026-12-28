@@ -178,6 +178,92 @@ def test_missing_prices_do_not_fail_quality_review():
     quality = next(check for check in result["checks"] if check["name"] == "quality_review")
     assert quality["passed"]
     assert "quotations are required" in quality["message"]
+    assert result["notes"]
+
+
+def _proposal_state(**evaluations):
+    from app.workflows.state import WorkflowState
+
+    state = WorkflowState(
+        project_id="p",
+        user_id="u",
+        organization_id="o",
+        project_name="Sample",
+        selected_domain="infrastructure",
+        currency="SAR",
+        bom=[item(currency="SAR", unit_price=None, price_status="unavailable")],
+        agent_results={
+            "proposal_writer": {
+                "sections": [
+                    {"number": 18, "title": "Cost Summary", "content": "No supplier offer has been supplied."},
+                    {"number": 20, "title": "Appendices", "content": "No completed matrix is available."},
+                ]
+            },
+            "quality_assurance": {"evaluations": list(evaluations.values())},
+        },
+    )
+    return state
+
+
+def test_missing_documents_become_notes():
+    from app.evaluation.rules import validate_deliverables
+
+    state = _proposal_state(
+        completeness={
+            "dimension": "completeness",
+            "passed": False,
+            "findings": [
+                "The package does not contain a completed compliance matrix, named configurations, qualifying project references, a supplier-backed maintenance plan, or a separate priced financial offer.",
+            ],
+            "recommended_correction": "Obtain the required supplier artifacts before sign-off.",
+        },
+        compliance={
+            "dimension": "compliance",
+            "passed": False,
+            "findings": [
+                "Mandatory eligibility is not demonstrated because configuration or supplier evidence is absent.",
+                "The separate financial offer and 90-day validity commitment are absent.",
+            ],
+        },
+        feasibility={
+            "dimension": "feasibility",
+            "passed": False,
+            "findings": [
+                "The schedule is not commitment-ready because maintenance windows and staffing commitments are not confirmed.",
+            ],
+        },
+    )
+    result = validate_deliverables(state, 70)
+    quality = next(check for check in result["checks"] if check["name"] == "quality_review")
+    assert quality["passed"]
+    assert any("financial offer" in note for note in result["notes"])
+    assert any("compliance matrix" in note for note in result["notes"])
+
+
+def test_product_quality_failures_still_block():
+    from app.evaluation.rules import validate_deliverables
+
+    invented = _proposal_state(
+        cost_accuracy={
+            "dimension": "cost_accuracy",
+            "passed": False,
+            "findings": ["The estimate invented a unit price that is not in the sources."],
+        }
+    )
+    invented_result = validate_deliverables(invented, 70)
+    invented_quality = next(check for check in invented_result["checks"] if check["name"] == "quality_review")
+    assert not invented_quality["passed"]
+
+    omitted = _proposal_state(
+        requirement_coverage={
+            "dimension": "requirement_coverage",
+            "passed": False,
+            "findings": ["The proposal omits the bid submission cutoff that is present in the RFP."],
+        }
+    )
+    omitted_result = validate_deliverables(omitted, 70)
+    omitted_quality = next(check for check in omitted_result["checks"] if check["name"] == "quality_review")
+    assert not omitted_quality["passed"]
 
 
 def test_cost_validation():

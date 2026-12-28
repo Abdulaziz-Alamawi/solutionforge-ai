@@ -238,6 +238,10 @@ add(
     "Set responsible_agent to the agent key that should correct the issue, such as solution_architect or cost_estimation. "
     "If the sources contain no line-item prices, cost accuracy may note that quotations are required. "
     "Do not fail cost accuracy only because a budget exists and line prices are unavailable, provided no price was invented and unpriced totals are not shown as a real zero. "
+    "If a required supplier document, quotation, project reference, named configuration, maintenance plan, or other bid artifact is not in the uploaded files, record the missing item in the findings. "
+    "Do not invent the missing document, price, model, or compliance evidence. "
+    "If the proposal discloses that gap and does not claim the missing item was supplied, do not treat the absent upload as a product defect. "
+    "Still fail for invented evidence, omitted requirements that are present in the sources, incorrect calculations, contradictions, or unsafe designs. "
     "Use critical severity for unsupported claims that could mislead the customer, serious omissions, or unsafe designs. "
     "Do not approve poor work.",
     s.QAOutput, "quality", tier="advanced",
