@@ -19,6 +19,10 @@ def test_health(client):
     assert client.get("/api/openapi.json").status_code == 200
 
 
+def test_ai_timeout_allows_long_rfp_calls():
+    assert get_settings().ai_timeout_seconds >= 300
+
+
 def test_auth_lifecycle(user):
     assert user.get("/api/v1/auth/me").json()["role"] == "user"
     assert user.post("/api/v1/auth/logout").status_code == 200

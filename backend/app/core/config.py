@@ -53,7 +53,7 @@ class Settings(BaseSettings):
 
     ai_provider: Literal["openai"] = "openai"
     openai_api_key: SecretStr = SecretStr("")
-    ai_timeout_seconds: float = Field(default=120, gt=0)
+    ai_timeout_seconds: float = Field(default=300, gt=0)
     ai_max_retries: int = Field(default=2, ge=0, le=5)
     model_config_path: Path = BACKEND_DIR / "config" / "models.json"
     ai_model_fast: str = ""
