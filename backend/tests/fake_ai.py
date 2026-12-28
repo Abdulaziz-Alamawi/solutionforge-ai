@@ -149,6 +149,7 @@ class FakeAI(AIProvider):
                         "category": "Infrastructure",
                         "vendor": "",
                         "product": "Server",
+                        "sku": "SRV-3",
                         "description": "Compute server",
                         "technical_specifications": "",
                         "quantity": 3,

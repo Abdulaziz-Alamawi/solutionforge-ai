@@ -151,7 +151,7 @@ export function OverviewTab() {
             <div className="mt-4 flex flex-col gap-2">
               <Button asChild><Link href={projectUrl(project.id, "analysis")}>{latest ? "View AI analysis" : "Go to AI analysis"}<ArrowRight /></Link></Button>
               {project.status === "draft" && !project.archived_at && (
-                <Button asChild variant="outline"><Link href={`/new-solution?project=${encodeURIComponent(project.id)}`}>Continue guided setup</Link></Button>
+                <Button asChild variant="outline"><Link href={projectUrl(project.id, "requirements")}>Open RFP Analysis</Link></Button>
               )}
             </div>
           </Panel>

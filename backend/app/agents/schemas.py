@@ -209,6 +209,7 @@ class CostItem(Output):
     category: str
     vendor: str
     product: str
+    sku: str = ""
     description: str
     technical_specifications: str
     quantity: float | None

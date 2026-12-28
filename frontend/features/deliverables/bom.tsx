@@ -175,7 +175,7 @@ export function BOMTab() {
                         </TD>
                         <TD>{item.vendor || "—"}</TD>
                         <TD>{item.product || "—"}</TD>
-                        <TD className="text-xs text-slate-600">{item.notes || "—"}</TD>
+                        <TD className="text-xs text-slate-600">{item.sku || "—"}</TD>
                         <TD className="whitespace-nowrap">{item.quantity === null ? <span className="text-amber-700">Missing</span> : `${formatNumber(item.quantity)} ${item.unit}`}</TD>
                         <TD className="whitespace-nowrap tabular-nums">{item.unit_price === null ? "—" : formatMoney(item.unit_price, item.currency)}</TD>
                         <TD className="whitespace-nowrap tabular-nums">{item.extended_price === null ? <span className="text-amber-700">Not calculated</span> : formatMoney(item.extended_price, item.currency)}</TD>

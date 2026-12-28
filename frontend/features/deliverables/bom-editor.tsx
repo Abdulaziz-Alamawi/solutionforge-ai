@@ -16,6 +16,7 @@ export function bomInput(item: BOMInput): BOMInput {
     category: item.category,
     vendor: item.vendor,
     product: item.product,
+    sku: item.sku || "",
     description: item.description,
     technical_specifications: item.technical_specifications,
     quantity: item.quantity,
@@ -53,6 +54,7 @@ export function BOMEditor({
     category: "",
     vendor: "",
     product: "",
+    sku: "",
     description: "",
     technical_specifications: "",
     quantity: 1,
@@ -111,6 +113,7 @@ export function BOMEditor({
       <form onSubmit={save} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Product"><Input maxLength={300} value={item.product} onChange={(e) => change({ product: e.target.value })} /></Field>
+          <Field label="SKU"><Input maxLength={120} value={item.sku} onChange={(e) => change({ sku: e.target.value })} placeholder="Part number or SKU" /></Field>
           <Field label="Vendor"><Input maxLength={300} value={item.vendor} onChange={(e) => change({ vendor: e.target.value })} /></Field>
           <Field label="Category"><Input maxLength={100} value={item.category} onChange={(e) => change({ category: e.target.value })} /></Field>
           <Field label="Unit"><Input maxLength={40} value={item.unit} onChange={(e) => change({ unit: e.target.value })} /></Field>

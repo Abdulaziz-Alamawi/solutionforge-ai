@@ -15,6 +15,7 @@ class BOMInput(StrictModel):
     category: str = Field(default="", max_length=100)
     vendor: str = Field(default="", max_length=300)
     product: str = Field(default="", max_length=300)
+    sku: str = Field(default="", max_length=120)
     description: str = Field(default="", max_length=5000)
     technical_specifications: str = Field(default="", max_length=5000)
     quantity: Decimal | None = Field(default=None, ge=0, le=Decimal("100000000"))

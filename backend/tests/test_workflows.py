@@ -200,15 +200,19 @@ def test_discount_and_vat_are_saved_with_the_project(user, project, ai):
     allowed = {
         "category", "vendor", "product", "description", "technical_specifications", "quantity",
         "unit", "unit_price", "currency", "price_source", "price_status", "cost_type",
-        "expense_type", "recurrence", "is_implementation", "optional", "assumptions", "notes",
+        "expense_type", "recurrence", "is_implementation", "optional", "assumptions", "notes", "sku",
     }
     items = [{key: item[key] for key in allowed} for item in bom["items"]]
+    assert items and items[0]["sku"] == "SRV-3"
+    items[0]["sku"] = "SKU-100"
     response = user.put(
         f"/api/v1/projects/{project['id']}/bom",
         json={"items": items, "discount_percent": 10, "vat_percent": 15},
     )
     assert response.status_code == 200, response.text
-    saved = user.get(f"/api/v1/projects/{project['id']}/bom").json()["summary"]
+    saved_bom = user.get(f"/api/v1/projects/{project['id']}/bom").json()
+    saved = saved_bom["summary"]
+    assert saved_bom["items"][0]["sku"] == "SKU-100"
     assert saved["discount_percent"] == 10
     assert saved["vat_percent"] == 15
     assert saved["grand_total"] is not None or saved["totals"]["first_year"] is None

@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Depends, Response
 from pydantic import EmailStr, Field, field_validator
 from sqlalchemy import delete, select
@@ -223,10 +225,19 @@ def apply_selected_products(db: Session, project, selected: list[ProductRecommen
     rows = db.scalars(select(BOMItem).where(BOMItem.project_id == project.id).order_by(BOMItem.item_number)).all()
     items = [bom_dict(row) for row in rows]
     for product in selected:
+        specifications = (product.data or {}).get("specifications") or []
         specs = "; ".join(
             f"{spec.get('name')}: {spec.get('value')}"
-            for spec in (product.data or {}).get("specifications") or []
+            for spec in specifications
             if spec.get("name")
+        )
+        sku = next(
+            (
+                str(spec.get("value") or "")[:120]
+                for spec in specifications
+                if spec.get("name") and re.search(r"sku|part", str(spec.get("name")), re.I)
+            ),
+            str((product.data or {}).get("sku") or "")[:120],
         )
         category = str((product.data or {}).get("category") or "")
         match = next(
@@ -240,6 +251,8 @@ def apply_selected_products(db: Session, project, selected: list[ProductRecommen
         if match:
             match["vendor"] = product.vendor
             match["product"] = product.product_name
+            if sku and not match.get("sku"):
+                match["sku"] = sku
             if specs:
                 match["technical_specifications"] = specs
             if product.data.get("reason") and not match.get("description"):
@@ -249,6 +262,7 @@ def apply_selected_products(db: Session, project, selected: list[ProductRecommen
                 "category": category or "Hardware",
                 "vendor": product.vendor,
                 "product": product.product_name,
+                "sku": sku,
                 "description": (product.data or {}).get("reason") or product.product_name,
                 "technical_specifications": specs,
                 "quantity": 1,

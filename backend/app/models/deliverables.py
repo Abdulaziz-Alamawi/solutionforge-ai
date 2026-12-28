@@ -65,6 +65,7 @@ class BOMItem(ProjectRecord, Base):
     category: Mapped[str] = mapped_column(String(100), default="")
     vendor: Mapped[str] = mapped_column(String(300), default="")
     product: Mapped[str] = mapped_column(String(300), default="")
+    sku: Mapped[str] = mapped_column(String(120), default="")
     description: Mapped[str] = mapped_column(Text, default="")
     technical_specifications: Mapped[str] = mapped_column(Text, default="")
     quantity: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)

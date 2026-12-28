@@ -18,6 +18,7 @@ BOM_COLUMNS = [
     ("category", "Category"),
     ("vendor", "Vendor"),
     ("product", "Product"),
+    ("sku", "SKU"),
     ("description", "Description"),
     ("technical_specifications", "Technical specifications"),
     ("quantity", "Quantity"),

@@ -253,6 +253,7 @@ add(
     "cost_estimation", "Cost Estimation",
     "Prepare the bill of materials and identify pricing evidence.",
     "List required components, quantities, licensing, and implementation services. "
+    "Put the part number or SKU in sku when a source provides it. Leave sku empty when it is unknown. "
     "The project accepts SAR, USD, or both. Use only an accepted currency, and keep SAR and USD as separate prices. "
     "Include a price only if it is explicitly present in supplied sources or user-provided information. "
     "Set price_source to the supporting source ID. Use user_provided for prices supplied by the user. "

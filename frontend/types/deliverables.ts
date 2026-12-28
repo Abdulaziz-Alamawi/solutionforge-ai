@@ -93,6 +93,7 @@ export interface BOMInput {
   category: string;
   vendor: string;
   product: string;
+  sku: string;
   description: string;
   technical_specifications: string;
   quantity: number | null;
