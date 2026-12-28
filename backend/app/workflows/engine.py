@@ -296,6 +296,14 @@ class WorkflowEngine:
                     elif agent == "cost_estimation":
                         items = verify_ai_prices(result["items"], selected_sources)
                         calculated = calculate_bom(items, s.currency)
+                        from app.services.costs import apply_commercial
+
+                        previous = s.cost_estimates or {}
+                        apply_commercial(
+                            calculated["summary"],
+                            previous.get("discount_percent", 0),
+                            previous.get("vat_percent", 0),
+                        )
                         s.bom = calculated["items"]
                         s.cost_estimates = calculated["summary"]
                     elif agent == "project_planning":

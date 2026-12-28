@@ -129,6 +129,10 @@ export interface CurrencyCostSummary {
   totals: CostTotals;
   optional_totals: CostTotals;
   by_price_status: Record<string, number>;
+  discount_amount?: number | null;
+  after_discount?: number | null;
+  vat_amount?: number | null;
+  grand_total?: number | null;
 }
 
 export interface BOMSummary {
@@ -142,6 +146,12 @@ export interface BOMSummary {
   missing_prices: number;
   issues: { item_number: number | null; code: string; message: string; severity: string }[];
   disclaimer: string;
+  discount_percent?: number;
+  vat_percent?: number;
+  discount_amount?: number | null;
+  after_discount?: number | null;
+  vat_amount?: number | null;
+  grand_total?: number | null;
 }
 
 export interface BOMResponse {

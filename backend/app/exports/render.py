@@ -7,10 +7,11 @@ from xml.sax.saxutils import escape
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.registry import normalize_proposal_sections
 from app.core.errors import not_found
 from app.models import BOMItem, Project, Proposal, ProposalVersion
-from app.services.costs import calculate_bom
-from app.workflows.persistence import bom_dict
+from app.services.costs import apply_commercial, calculate_bom
+from app.workflows.persistence import bom_dict, saved_commercial
 
 BOM_COLUMNS = [
     ("item_number", "Item"),
@@ -43,6 +44,10 @@ TOTAL_LABELS = {
     "opex_annual": "Annual OPEX",
     "implementation": "Implementation costs (included)",
     "first_year": "First-year total",
+    "discount_amount": "Discount",
+    "after_discount": "After discount",
+    "vat_amount": "VAT",
+    "grand_total": "Grand total",
 }
 
 
@@ -80,6 +85,8 @@ def load_export(db: Session, project: Project, require_proposal: bool = True) ->
         raise not_found("Proposal")
     rows = db.scalars(select(BOMItem).where(BOMItem.project_id == project.id).order_by(BOMItem.item_number)).all()
     bom = calculate_bom([bom_dict(r) for r in rows], project.currency)
+    discount, vat = saved_commercial(db, project.id)
+    apply_commercial(bom["summary"], discount, vat)
     from app.models import SolutionArchitecture
 
     architecture = db.scalar(
@@ -92,7 +99,7 @@ def load_export(db: Session, project: Project, require_proposal: bool = True) ->
         "title": proposal.title if proposal else project.name,
         "status": proposal.status if proposal else "draft",
         "version": proposal.current_version if proposal else 0,
-        "sections": sorted(version.sections, key=lambda s: s["number"]) if version else [],
+        "sections": normalize_proposal_sections(version.sections) if version else [],
         "settings": settings,
         "bom": bom,
         "architecture": architecture.data if architecture else None,
@@ -124,7 +131,10 @@ def cost_table(data: dict) -> list[list[str]]:
     rows = [["Cost", "Amount", "Currency"]]
     for code, group in currency_groups(data["bom"]["summary"]):
         for key, label in TOTAL_LABELS.items():
-            rows.append([label, format_total(group["totals"][key]), code])
+            if key in group["totals"]:
+                rows.append([label, format_total(group["totals"][key]), code])
+            elif key in group:
+                rows.append([label, format_total(group[key]), code])
     return rows
 
 
@@ -154,7 +164,7 @@ def section_blocks(data: dict):
                     yield ("bullet", text[2:])
                 else:
                     yield ("text", text.lstrip("#").strip() if text.startswith("#") else text)
-        if section["number"] == 6 and data["settings"].get("include_diagrams", True) and data["architecture"]:
+        if section["number"] == 5 and data["settings"].get("include_diagrams", True) and data["architecture"]:
             arch = data["architecture"]
             names = {c["key"]: c["name"] for c in arch["components"]}
             yield ("text", "Architecture connections")
@@ -163,9 +173,9 @@ def section_blocks(data: dict):
                     "bullet",
                     f"{names.get(connection['source'], '')} → {names.get(connection['target'], '')}: {connection['label']}",
                 )
-        if section["number"] == 17:
+        if section["number"] == 7:
             yield ("table", bom_table(data))
-        if section["number"] == 18:
+        if section["number"] == 8:
             yield ("table", cost_table(data))
             yield ("text", data["bom"]["summary"]["disclaimer"])
 
@@ -329,10 +339,19 @@ def render_xlsx(data: dict) -> bytes:
     costs.append(["Cost", "Required", "Optional", "Currency"])
     for code, group in currency_groups(summary):
         for key, label in TOTAL_LABELS.items():
+            if key not in group["totals"]:
+                continue
             costs.append([
                 label,
                 group["totals"][key] if group["totals"][key] is not None else "Quotation required",
                 group["optional_totals"][key] if group["optional_totals"][key] is not None else "Quotation required",
+                code,
+            ])
+        for key, label in (("discount_amount", "Discount"), ("after_discount", "After discount"), ("vat_amount", "VAT"), ("grand_total", "Grand total")):
+            costs.append([
+                label,
+                group.get(key) if group.get(key) is not None else "Quotation required",
+                "",
                 code,
             ])
     costs.append([])

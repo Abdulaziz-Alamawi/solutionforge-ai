@@ -3,7 +3,7 @@ from pydantic import EmailStr, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.agents.registry import PROPOSAL_SECTIONS
+from app.agents.registry import PROPOSAL_SECTIONS, normalize_proposal_sections
 from app.agents.schemas import ArchitectureOutput, PlanOutput, ProposalSection
 from app.api.deps import current_user, owned_project
 from app.api.projects import ensure_idle
@@ -26,12 +26,12 @@ from app.models import (
 from app.schemas.auth import StrictModel
 from app.services.activity import log_activity
 from app.services.architecture import generate_diagrams
-from app.services.costs import BOMInput, calculate_bom
+from app.services.costs import BOMInput, apply_commercial, calculate_bom
 from app.services.mail import mail_configured, send_mail
 from app.services.revisions import invalidate_project
 from app.usage_management.trials import require_active_trial
 from app.utils.serialize import serialize
-from app.workflows.persistence import bom_dict, save_architecture, save_bom
+from app.workflows.persistence import bom_dict, save_architecture, save_bom, saved_commercial
 
 router = APIRouter(tags=["Deliverables"])
 
@@ -305,11 +305,15 @@ def get_bom(project_id: str, user: User = Depends(current_user), db: Session = D
 
     rows = db.scalars(select(BOMItem).where(BOMItem.project_id == project.id).order_by(BOMItem.item_number)).all()
     result = calculate_bom([bom_dict(r) for r in rows], project.currency)
+    discount, vat = saved_commercial(db, project.id)
+    apply_commercial(result["summary"], discount, vat)
     return result
 
 
 class BOMUpdate(StrictModel):
     items: list[BOMInput] = Field(max_length=500)
+    discount_percent: float | None = Field(default=None, ge=0, le=100)
+    vat_percent: float | None = Field(default=None, ge=0, le=100)
 
 
 @router.put("/projects/{project_id}/bom")
@@ -356,7 +360,15 @@ def update_bom(
             raise AppError(422, "inconsistent_price", f"Item {index}: select a price status or clear the price.")
         items.append(item)
     run = latest(db, WorkflowRun, project.id)
-    result = save_bom(db, project.id, items, project.currency, run.id if run else None)
+    result = save_bom(
+        db,
+        project.id,
+        items,
+        project.currency,
+        run.id if run else None,
+        discount_percent=body.discount_percent,
+        vat_percent=body.vat_percent,
+    )
     sync_workflow(db, project.id, bom=result["items"], cost_estimates=result["summary"])
     invalidate_project(db, project, "Bill of materials was edited.")
     log_activity(db, user, "bom.updated", "Updated bill of materials.", project)
@@ -417,9 +429,12 @@ def proposals(project_id: str, user: User = Depends(current_user), db: Session =
         .order_by(ProposalVersion.version.desc())
     ).all()
     current = next((v for v in versions if v.version == proposal.current_version), None)
+    current_data = serialize(current) if current else None
+    if current_data:
+        current_data["sections"] = normalize_proposal_sections(current_data.get("sections"))
     return {
         "proposal": serialize(proposal),
-        "current": serialize(current) if current else None,
+        "current": current_data,
         "versions": [
             {"id": v.id, "version": v.version, "change_note": v.change_note, "created_at": v.created_at.isoformat()}
             for v in versions
@@ -496,7 +511,9 @@ def proposal_version(
     )
     if not row:
         raise not_found("Proposal version")
-    return serialize(row)
+    data = serialize(row)
+    data["sections"] = normalize_proposal_sections(data.get("sections"))
+    return data
 
 
 class ProposalSettings(StrictModel):
@@ -516,7 +533,7 @@ class ProposalSettings(StrictModel):
 
 class ProposalUpdate(StrictModel):
     title: str = Field(min_length=1, max_length=300)
-    sections: list[ProposalSection] = Field(min_length=20, max_length=20)
+    sections: list[ProposalSection] = Field(min_length=11, max_length=11)
     settings: ProposalSettings = Field(default_factory=ProposalSettings)
     base_version: int = Field(ge=1)
     change_note: str = Field(default="Edited by user", max_length=500)
@@ -527,7 +544,7 @@ class ProposalUpdate(StrictModel):
         ordered = sorted(sections, key=lambda s: s.number)
         for index, section in enumerate(ordered):
             if section.number != index + 1 or section.title != PROPOSAL_SECTIONS[index]:
-                raise ValueError("Keep the 20 standard proposal sections in their original order.")
+                raise ValueError("Keep the 11 standard proposal sections in their original order.")
             if len(section.content) > 50000:
                 raise ValueError("A proposal section is too long.")
         return ordered

@@ -1,6 +1,6 @@
 import re
 
-from app.agents.registry import PROPOSAL_SECTIONS
+from app.agents.registry import PROPOSAL_SECTIONS, normalize_proposal_sections
 from app.services.architecture import generate_diagrams
 from app.services.costs import calculate_bom
 from app.workflows.state import WorkflowState
@@ -199,9 +199,9 @@ def validate_deliverables(state: WorkflowState, threshold: float) -> dict:
     check("required_deliverables", not missing, "Missing agent results: " + ", ".join(missing) if missing else "All required agent results exist.")
 
     proposal = state.agent_results.get("proposal_writer", {})
-    sections = sorted(proposal.get("sections", []), key=lambda s: s["number"])
+    sections = normalize_proposal_sections(proposal.get("sections", []))
     complete = (
-        len(sections) == 20
+        len(sections) == 11
         and all(
             section["number"] == i + 1
             and section["title"] == PROPOSAL_SECTIONS[i]
@@ -209,7 +209,7 @@ def validate_deliverables(state: WorkflowState, threshold: float) -> dict:
             for i, section in enumerate(sections)
         )
     )
-    check("proposal_sections", complete, "All 20 proposal sections are present." if complete else "The proposal has missing or empty sections.")
+    check("proposal_sections", complete, "All 11 proposal sections are present." if complete else "The proposal has missing or empty sections.")
 
     architecture = state.agent_results.get("solution_architect")
     try:
@@ -304,7 +304,7 @@ def validate_deliverables(state: WorkflowState, threshold: float) -> dict:
         quality_passed = True
     check("quality_review", quality_passed, quality_message)
 
-    assumptions = next((s["content"] for s in sections if s["number"] == 14), "")
+    assumptions = next((s["content"] for s in sections if s["title"] == "Terms"), "")
     check("assumptions", bool(assumptions.strip()), "Assumptions are disclosed." if assumptions.strip() else "Assumptions are missing.")
 
     return {

@@ -172,6 +172,75 @@ def test_proposal_customer_details_are_saved(user, project, ai):
     assert user.get(f"/api/v1/projects/{project['id']}").json()["customer_name"] == "Northwind Hospital"
 
 
+def test_proposal_uses_eleven_english_sections(user, project, ai):
+    wid = start(user, project)
+    run = approve_all(user, wid)
+    assert run["status"] == "completed", run
+    sections = user.get(f"/api/v1/projects/{project['id']}/proposals").json()["current"]["sections"]
+    assert [section["title"] for section in sections] == [
+        "Cover",
+        "Executive Summary",
+        "Requirements Understanding",
+        "Technical Solution",
+        "Architecture",
+        "Product Specifications",
+        "Bill of Materials",
+        "Commercial Proposal",
+        "Implementation Plan",
+        "Warranty and Support",
+        "Terms",
+    ]
+
+
+def test_discount_and_vat_are_saved_with_the_project(user, project, ai):
+    wid = start(user, project)
+    run = approve_all(user, wid)
+    assert run["status"] == "completed", run
+    bom = user.get(f"/api/v1/projects/{project['id']}/bom").json()
+    allowed = {
+        "category", "vendor", "product", "description", "technical_specifications", "quantity",
+        "unit", "unit_price", "currency", "price_source", "price_status", "cost_type",
+        "expense_type", "recurrence", "is_implementation", "optional", "assumptions", "notes",
+    }
+    items = [{key: item[key] for key in allowed} for item in bom["items"]]
+    response = user.put(
+        f"/api/v1/projects/{project['id']}/bom",
+        json={"items": items, "discount_percent": 10, "vat_percent": 15},
+    )
+    assert response.status_code == 200, response.text
+    saved = user.get(f"/api/v1/projects/{project['id']}/bom").json()["summary"]
+    assert saved["discount_percent"] == 10
+    assert saved["vat_percent"] == 15
+    assert saved["grand_total"] is not None or saved["totals"]["first_year"] is None
+
+
+def test_earlier_edit_keeps_later_stage_results(user, project, ai):
+    wid = start(user, project)
+    run = approve_all(user, wid)
+    assert run["status"] == "completed", run
+    architecture = user.get(f"/api/v1/projects/{project['id']}/architecture").json()
+    products = user.get(f"/api/v1/projects/{project['id']}/products").json()
+    bom = user.get(f"/api/v1/projects/{project['id']}/bom").json()
+    proposal = user.get(f"/api/v1/projects/{project['id']}/proposals").json()
+    requirements = user.get(f"/api/v1/projects/{project['id']}/requirements").json()["items"]
+    assert requirements
+    edited = user.patch(
+        f"/api/v1/projects/{project['id']}/requirements/{requirements[0]['id']}",
+        json={
+            "description": requirements[0]["description"] + " Reviewed.",
+            "priority": requirements[0]["priority"],
+        },
+    )
+    assert edited.status_code == 200, edited.text
+    assert user.get(f"/api/v1/projects/{project['id']}/architecture").json()["architecture"]["id"] == architecture["architecture"]["id"]
+    assert len(user.get(f"/api/v1/projects/{project['id']}/products").json()["items"]) == len(products["items"])
+    assert len(user.get(f"/api/v1/projects/{project['id']}/bom").json()["items"]) == len(bom["items"])
+    kept = user.get(f"/api/v1/projects/{project['id']}/proposals").json()
+    assert kept["proposal"]["id"] == proposal["proposal"]["id"]
+    assert kept["current"]["sections"]
+    assert kept["proposal"]["status"] == "outdated"
+
+
 def test_failure_and_resume(user, project, ai):
     ai.fail_agents.add("ArchitectureOutput")
     wid = start(user, project)

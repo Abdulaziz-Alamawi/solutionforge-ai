@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, Play } from "lucide-react";
 import { useProject } from "./project-context";
 import { refreshAll } from "@/hooks/use-api";
 import { post } from "@/services/api";
@@ -18,6 +18,34 @@ const nextTab = {
   products: "bom",
   bom: "proposal",
 } as const;
+
+const previousTab = {
+  architecture: "requirements",
+  products: "architecture",
+  bom: "products",
+  proposal: "bom",
+} as const;
+
+const stageLabel = {
+  requirements: "RFP Analysis",
+  architecture: "Solution Architect",
+  products: "Product Research",
+  bom: "Bill of Materials",
+  proposal: "Proposal Generation",
+} as const;
+
+export function StageBack({ stage }: { stage: keyof typeof previousTab }) {
+  const { project } = useProject();
+  const router = useRouter();
+  const destination = previousTab[stage];
+  return (
+    <Panel title="Previous stage" description="Going back keeps the saved results of later stages. A later change is warned, and the earlier results stay available.">
+      <Button variant="outline" onClick={() => router.push(projectUrl(project.id, destination))}>
+        <ArrowLeft /> Back to {stageLabel[destination]}
+      </Button>
+    </Panel>
+  );
+}
 
 export function StageNext({ stage }: { stage: keyof typeof nextTab }) {
   const { project, workflows } = useProject();

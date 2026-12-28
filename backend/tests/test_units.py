@@ -2,7 +2,13 @@ import json
 
 import pytest
 
-from app.agents.registry import REGISTRY, get_agent
+from app.agents.registry import (
+    LEGACY_PROPOSAL_SECTIONS,
+    PROPOSAL_SECTIONS,
+    REGISTRY,
+    get_agent,
+    normalize_proposal_sections,
+)
 from app.core.errors import AppError
 from app.database.session import session_scope
 from app.models import ModelUsageRecord
@@ -11,7 +17,7 @@ from app.providers.base import Generation, ProviderError
 from app.retrieval.chunking import split_text
 from app.retrieval.service import evaluate_retrieval
 from app.services.architecture import generate_diagrams
-from app.services.costs import calculate_bom, verify_ai_prices
+from app.services.costs import apply_commercial, calculate_bom, verify_ai_prices
 from app.usage_management.budget import UsageContext
 from app.workflows.state import WorkflowState
 from tests.fake_ai import FakeAI
@@ -139,6 +145,27 @@ def test_dual_currency_totals():
     mismatch = [issue for issue in summary["issues"] if issue["code"] == "currency_mismatch"]
     assert len(mismatch) == 1
     assert mismatch[0]["message"].startswith("Currency EUR")
+
+
+def test_discount_and_vat_recalculate():
+    result = calculate_bom([item(quantity=2, unit_price=100, currency="SAR")], "SAR")
+    summary = apply_commercial(result["summary"], 10, 15)
+    assert summary["discount_percent"] == 10
+    assert summary["vat_percent"] == 15
+    assert summary["after_discount"] == 180
+    assert summary["vat_amount"] == 27
+    assert summary["grand_total"] == 207
+
+
+def test_legacy_proposal_sections_become_eleven():
+    sections = [
+        {"number": index, "title": title, "content": f"Content for {title}."}
+        for index, title in enumerate(LEGACY_PROPOSAL_SECTIONS, 1)
+    ]
+    normalized = normalize_proposal_sections(sections)
+    assert [item["title"] for item in normalized] == PROPOSAL_SECTIONS
+    assert "Understanding of Customer Requirements" in normalized[2]["content"]
+    assert normalized[0]["title"] == "Cover"
 
 
 def test_unpriced_totals_are_not_zero():

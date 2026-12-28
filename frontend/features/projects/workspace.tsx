@@ -22,7 +22,7 @@ import { ProposalSend } from "@/features/deliverables/proposal-send";
 import { QualityTab } from "@/features/deliverables/quality";
 import { LaunchAnalysis } from "@/features/workflows/launch-analysis";
 import { SectionRun } from "@/features/workflows/section-run";
-import { StageNext } from "./stage-next";
+import { StageBack, StageNext } from "./stage-next";
 import { StageImpactNotice, StageProgress } from "./stage-progress";
 import { projectUrl } from "@/lib/utils";
 
@@ -76,6 +76,7 @@ function WorkspaceContent() {
         <StageImpactNotice />
         <SectionRun />
         <ArchitectureTab />
+        <StageBack stage="architecture" />
         <StageNext stage="architecture" />
       </div>
     ),
@@ -84,6 +85,7 @@ function WorkspaceContent() {
         <StageImpactNotice />
         <SectionRun />
         <ProductsTab />
+        <StageBack stage="products" />
         <StageNext stage="products" />
       </div>
     ),
@@ -92,6 +94,7 @@ function WorkspaceContent() {
         <StageImpactNotice />
         <SectionRun />
         <BOMTab />
+        <StageBack stage="bom" />
         <StageNext stage="bom" />
       </div>
     ),
@@ -101,6 +104,7 @@ function WorkspaceContent() {
         <ProposalTab />
         <QualityTab />
         <ProposalSend />
+        <StageBack stage="proposal" />
       </div>
     ),
   };

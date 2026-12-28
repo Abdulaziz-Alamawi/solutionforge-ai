@@ -218,8 +218,48 @@ def calculate_bom(items: list[dict], currency: str) -> dict:
             "missing_prices": missing,
             "issues": issues,
             "disclaimer": "Estimates are not official quotations. Each currency is totaled separately, and missing prices require a quotation.",
+            "discount_percent": 0.0,
+            "vat_percent": 0.0,
         },
     }
+
+
+def _rate(value) -> Decimal:
+    amount = decimal(value)
+    if amount is None or amount < 0:
+        return Decimal(0)
+    if amount > 100:
+        return Decimal(100)
+    return amount
+
+
+def apply_commercial(summary: dict, discount_percent=0, vat_percent=0) -> dict:
+    """Apply saved discount and VAT to each currency total without converting currencies."""
+    discount = _rate(discount_percent)
+    vat = _rate(vat_percent)
+    summary["discount_percent"] = float(discount)
+    summary["vat_percent"] = float(vat)
+
+    def commercial(first_year):
+        if first_year is None:
+            return {"discount_amount": None, "after_discount": None, "vat_amount": None, "grand_total": None}
+        subtotal = Decimal(str(first_year))
+        discount_amount = money(subtotal * discount / Decimal(100))
+        after_discount = money(subtotal - discount_amount)
+        vat_amount = money(after_discount * vat / Decimal(100))
+        return {
+            "discount_amount": float(discount_amount),
+            "after_discount": float(after_discount),
+            "vat_amount": float(vat_amount),
+            "grand_total": float(money(after_discount + vat_amount)),
+        }
+
+    groups = summary.get("totals_by_currency") or {}
+    for group in groups.values():
+        group.update(commercial(group.get("totals", {}).get("first_year")))
+    primary = groups.get(summary.get("currency")) or next(iter(groups.values()), None)
+    summary.update(commercial(primary.get("totals", {}).get("first_year") if primary else summary.get("totals", {}).get("first_year")))
+    return summary
 
 
 def accepted_currencies(currency: str) -> list[str]:

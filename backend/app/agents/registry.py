@@ -4,6 +4,20 @@ from app.agents.base import AgentDefinitionSpec, BaseAgent
 REGISTRY: dict[str, AgentDefinitionSpec] = {}
 
 PROPOSAL_SECTIONS = [
+    "Cover",
+    "Executive Summary",
+    "Requirements Understanding",
+    "Technical Solution",
+    "Architecture",
+    "Product Specifications",
+    "Bill of Materials",
+    "Commercial Proposal",
+    "Implementation Plan",
+    "Warranty and Support",
+    "Terms",
+]
+
+LEGACY_PROPOSAL_SECTIONS = [
     "Cover Page",
     "Executive Summary",
     "Understanding of Customer Requirements",
@@ -25,6 +39,44 @@ PROPOSAL_SECTIONS = [
     "References",
     "Appendices",
 ]
+
+_LEGACY_SECTION_MAP = {
+    "Cover": ["Cover Page"],
+    "Executive Summary": ["Executive Summary"],
+    "Requirements Understanding": ["Understanding of Customer Requirements", "Project Objectives"],
+    "Technical Solution": ["Proposed Solution", "Solution Components"],
+    "Architecture": ["Technical Architecture"],
+    "Product Specifications": ["Product Recommendations", "Technical Specifications"],
+    "Bill of Materials": ["Bill of Materials"],
+    "Commercial Proposal": ["Cost Summary"],
+    "Implementation Plan": ["Implementation Methodology", "Project Timeline", "Project Deliverables"],
+    "Warranty and Support": ["Security Considerations"],
+    "Terms": ["Assumptions", "Exclusions", "Risks and Mitigation", "References", "Appendices"],
+}
+
+
+def normalize_proposal_sections(sections: list[dict] | None) -> list[dict]:
+    """Present every proposal with the 11 current English section titles."""
+    rows = sorted(sections or [], key=lambda item: item.get("number", 0))
+    titles = [str(item.get("title") or "") for item in rows]
+    if len(rows) == len(PROPOSAL_SECTIONS) and titles == PROPOSAL_SECTIONS:
+        return [
+            {"number": index, "title": title, "content": str(rows[index - 1].get("content") or "")}
+            for index, title in enumerate(PROPOSAL_SECTIONS, 1)
+        ]
+    by_title = {str(item.get("title") or ""): str(item.get("content") or "") for item in rows}
+    legacy = len(rows) == len(LEGACY_PROPOSAL_SECTIONS) or any(title in LEGACY_PROPOSAL_SECTIONS for title in titles)
+    normalized = []
+    for index, title in enumerate(PROPOSAL_SECTIONS, 1):
+        if legacy:
+            parts = [by_title[name] for name in _LEGACY_SECTION_MAP[title] if by_title.get(name, "").strip()]
+            content = "\n\n".join(parts) or "This section was not recorded in the earlier proposal."
+        elif index <= len(rows):
+            content = str(rows[index - 1].get("content") or "")
+        else:
+            content = ""
+        normalized.append({"number": index, "title": title, "content": content})
+    return normalized
 
 
 def register(spec: AgentDefinitionSpec) -> None:
@@ -67,8 +119,11 @@ def _validate_plan(result: s.PlanOutput, data: s.AgentInput) -> None:
 
 def _validate_proposal(result: s.ProposalOutput, data: s.AgentInput) -> None:
     numbers = [section.number for section in result.sections]
-    if sorted(numbers) != list(range(1, 21)):
-        raise ValueError("The proposal must contain each of the 20 required sections exactly once.")
+    if sorted(numbers) != list(range(1, 12)):
+        raise ValueError("The proposal must contain each of the 11 required sections exactly once.")
+    titles = [section.title for section in sorted(result.sections, key=lambda item: item.number)]
+    if titles != PROPOSAL_SECTIONS:
+        raise ValueError("The proposal must use the 11 standard section titles in order.")
 
 
 def _validate_qa(result: s.QAOutput, data: s.AgentInput) -> None:
@@ -218,9 +273,10 @@ add(
 add(
     "proposal_writer", "Proposal Writer",
     "Write a professional technical proposal from the recorded findings.",
-    "Write exactly 20 sections, numbered 1 through 20, in this order: "
+    "Write exactly 11 sections, numbered 1 through 11, in this order: "
     + "; ".join(f"{i}. {title}" for i, title in enumerate(PROPOSAL_SECTIONS, 1))
     + ". Use only actual findings. Preserve assumptions, exclusions, and source references. "
+    "Put assumptions, exclusions, risks, and references in Terms. Put warranty and support in Warranty and Support. "
     "Do not invent logos, certifications, approvals, or prices. Use plain text with simple Markdown paragraphs and lists.",
     s.ProposalOutput, "proposal",
     context=(
