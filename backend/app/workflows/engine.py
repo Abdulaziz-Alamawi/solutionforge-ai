@@ -339,6 +339,12 @@ class WorkflowEngine:
                     "reason": item["reason"],
                     "task": item["task"],
                 }
+        if "product_research" in allowed and "product_research" not in selected:
+            selected["product_research"] = {
+                "agent": "product_research",
+                "reason": "Every case needs vendor options for the proposed solution.",
+                "task": REGISTRY["product_research"].responsibility,
+            }
         # Domain defaults ensure the primary discipline is always represented.
         for domain_key in [state.selected_domain, *state.additional_domains]:
             domain = get_domain(domain_key)
@@ -503,6 +509,7 @@ class WorkflowEngine:
         sends = [
             Send("specialist", {"workflow_id": self.workflow_id, "agent": item["agent"]})
             for item in state.selected_agents
+            if item["agent"] != "product_research"
         ]
         return sends or "solution_architect"
 
@@ -558,14 +565,34 @@ class WorkflowEngine:
     def architecture_review(self, _: GraphData) -> dict:
         state = load_state(self.workflow_id)
         tradeoffs = state.agent_results["solution_architect"].get("tradeoffs_requiring_approval", [])
-        if tradeoffs:
-            self.stage("architecture_review")
-            self.gate(
-                "architecture",
-                "Approve architecture trade-offs",
-                "The proposed solution includes trade-offs that require your decision.",
-                {"issues": tradeoffs},
-            )
+        self.stage("architecture_review")
+        self.gate(
+            "architecture",
+            "Approve the solution architecture",
+            "Review and edit the proposed solution before product research.",
+            {"issues": tradeoffs or ["Review the architecture, components, and implementation approach."]},
+        )
+        return {}
+
+    def product_research(self, _: GraphData) -> dict:
+        self.stage("research")
+        state = load_state(self.workflow_id)
+        if any(item["agent"] == "product_research" for item in state.selected_agents):
+            self.prepare_research()
+            if not self.done("product_research"):
+                self.execute("product_research")
+        return {}
+
+    def product_review(self, _: GraphData) -> dict:
+        state = load_state(self.workflow_id)
+        products = state.agent_results.get("product_research", {}).get("products", [])
+        self.stage("research")
+        self.gate(
+            "products",
+            "Approve product research",
+            "Select the vendor products to carry into the bill of materials.",
+            {"issues": [f"{len(products)} product option(s) are ready for review."] if products else ["No vendor products were found. Review the limitation before continuing."]},
+        )
         return {}
 
     def dispatch_costs(self, _: GraphData):
@@ -728,6 +755,8 @@ class WorkflowEngine:
         graph.add_node("specialist", self.specialist)
         graph.add_node("solution_architect", self.architecture)
         graph.add_node("architecture_review", self.architecture_review)
+        graph.add_node("product_research", self.product_research)
+        graph.add_node("product_review", self.product_review)
         graph.add_node("specialist_cost", self.specialist)
         graph.add_node("commercial_review", self.commercial_review)
         graph.add_node("proposal_writer", self.proposal)
@@ -744,7 +773,9 @@ class WorkflowEngine:
         graph.add_conditional_edges("requirements_review", self.after_requirements, ["specialist", "solution_architect", END])
         graph.add_edge("specialist", "solution_architect")
         graph.add_edge("solution_architect", "architecture_review")
-        graph.add_conditional_edges("architecture_review", self.dispatch_costs, ["specialist_cost"])
+        graph.add_edge("architecture_review", "product_research")
+        graph.add_edge("product_research", "product_review")
+        graph.add_conditional_edges("product_review", self.dispatch_costs, ["specialist_cost"])
         graph.add_edge("specialist_cost", "commercial_review")
         graph.add_edge("commercial_review", "proposal_writer")
         graph.add_edge("proposal_writer", "quality_assurance")

@@ -81,7 +81,46 @@ class FakeAI(AIProvider):
                 "dependencies": [],
             }
         if name == "ResearchOutput":
-            return {"summary": "No verified products found.", "products": [], "comparison": "", "limitations": ["Web research unavailable."]}
+            return {
+                "summary": "Three server vendor options.",
+                "products": [
+                    {
+                        "product_name": "PowerEdge R760",
+                        "vendor": "Dell",
+                        "category": "Infrastructure",
+                        "specifications": [{"name": "Form factor", "value": "2U rack"}],
+                        "reason": "Fits the requested compute capacity.",
+                        "compatibility": "Standard rack deployment",
+                        "lifecycle": "Current",
+                        "source_ids": [],
+                        "verification_status": "unverified",
+                    },
+                    {
+                        "product_name": "ProLiant DL380",
+                        "vendor": "HPE",
+                        "category": "Infrastructure",
+                        "specifications": [{"name": "Form factor", "value": "2U rack"}],
+                        "reason": "Alternative rack server.",
+                        "compatibility": "Standard rack deployment",
+                        "lifecycle": "Current",
+                        "source_ids": [],
+                        "verification_status": "unverified",
+                    },
+                    {
+                        "product_name": "ThinkSystem SR650",
+                        "vendor": "Lenovo",
+                        "category": "Infrastructure",
+                        "specifications": [{"name": "Form factor", "value": "2U rack"}],
+                        "reason": "Alternative rack server.",
+                        "compatibility": "Standard rack deployment",
+                        "lifecycle": "Current",
+                        "source_ids": [],
+                        "verification_status": "unverified",
+                    },
+                ],
+                "comparison": "Dell, HPE, and Lenovo rack servers.",
+                "limitations": ["Web research unavailable."],
+            }
         if name == "ArchitectureOutput":
             return {
                 "proposed_solution": "A resilient technology solution.",

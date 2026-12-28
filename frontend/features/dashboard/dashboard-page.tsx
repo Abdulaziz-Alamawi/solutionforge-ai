@@ -1,112 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, FileSearch, FileText, ListChecks, Network, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useApi } from "@/hooks/use-api";
 import { useSession } from "@/features/auth/session";
 import type { DashboardData } from "@/types/deliverables";
+import type { ProjectList } from "@/types/api";
 import { Panel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/feedback";
 import { PageHeader, Resource } from "@/components/shared/resource";
-import { ApprovalsPanel } from "@/features/workflows/approvals";
-
-const stages = [
-  {
-    href: "/rfp-analysis",
-    title: "Analyze an RFP",
-    description: "Upload or paste one customer RFP. This starts the case.",
-    icon: FileSearch,
-  },
-  {
-    href: "/solution-architect",
-    title: "Review architecture",
-    description: "Continue from the analyzed requirements into the solution design.",
-    icon: Network,
-  },
-  {
-    href: "/product-research",
-    title: "Review products",
-    description: "See product recommendations for the same RFP case.",
-    icon: Search,
-  },
-  {
-    href: "/bom",
-    title: "Review costs",
-    description: "Check the bill of materials for the same case.",
-    icon: ListChecks,
-  },
-  {
-    href: "/proposals",
-    title: "Review and send the proposal",
-    description: "Download the proposal, or send it when email is set up.",
-    icon: FileText,
-  },
-];
+import { formatDate, projectUrl } from "@/lib/utils";
 
 export function DashboardPage() {
   const { user } = useSession();
-  const query = useApi<DashboardData>("/dashboard", 15000);
+  const dashboard = useApi<DashboardData>("/dashboard", 15000);
+  const projects = useApi<ProjectList>("/projects?limit=100");
 
   return (
     <>
       <PageHeader
-        eyebrow="Start here"
+        eyebrow="Projects"
         title={`Welcome, ${user.full_name.split(/\s+/)[0]}`}
-        description="Upload one customer RFP. Then continue the same case through architecture, products, costs, the proposal, and send."
+        description="Create a project, then work through its stages inside that project."
+        actions={<Button asChild><Link href="/new-solution"><Plus /> New Project</Link></Button>}
       />
-      <div className="space-y-6">
-        <Panel title="Start with the customer RFP" description="Paste or upload the RFP. Later stages use that same analysis.">
-          <Button asChild>
-            <Link href="/rfp-analysis">
-              Analyze an RFP <ArrowRight />
-            </Link>
-          </Button>
-        </Panel>
-
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {stages.map((stage) => (
-            <Link key={stage.href} href={stage.href} className="block">
-              <Panel className="h-full transition-colors hover:border-indigo-200 hover:bg-indigo-50/40">
-                <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-                    <stage.icon className="size-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="text-base font-semibold text-slate-950">{stage.title}</h2>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-500">{stage.description}</p>
-                    <p className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-indigo-600">
-                      Open <ArrowRight className="size-3.5" />
-                    </p>
-                  </div>
-                </div>
-              </Panel>
-            </Link>
-          ))}
-        </div>
-
-        <Resource query={query}>
-          {(data) => (
+      <Resource query={dashboard}>
+        {(data) => {
+          const items = projects.data?.items.filter((project) => !project.archived_at) || data.recent_projects;
+          const active = items.filter((project) => project.status !== "completed");
+          const completed = items.filter((project) => project.status === "completed");
+          return (
             <div className="space-y-6">
-              {data.pending_reviews > 0 && <ApprovalsPanel pendingOnly />}
-              <Panel
-                title="Trial allowance"
-                action={<StatusBadge status={data.trial.status} />}
-                description="Each new RFP analysis uses one analysis from this allowance. Continuing the same case does not use another analysis."
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-slate-600">
-                    {data.trial.analyses.remaining} of {data.trial.analyses.limit} analyses remaining.
-                  </p>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/usage">View usage</Link>
-                  </Button>
-                </div>
+              <Panel title="My Projects" description="Each project stays separate and can continue on its own.">
+                <ProjectList items={items} empty="No projects yet. Create a new project to start." />
+              </Panel>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Panel title="Active" description="Projects that are still in progress.">
+                  <ProjectList items={active} empty="No active projects." />
+                </Panel>
+                <Panel title="Completed" description="Completed projects and their saved proposals stay available for review.">
+                  <ProjectList items={completed} empty="No completed projects yet." />
+                </Panel>
+              </div>
+              <Panel title="Recent Activity">
+                {data.recent_activity.length ? (
+                  <ul className="divide-y divide-slate-100">
+                    {data.recent_activity.map((item) => (
+                      <li key={item.id} className="py-3 first:pt-0 last:pb-0">
+                        <p className="text-sm text-slate-800">{item.message}</p>
+                        <p className="mt-1 text-xs text-slate-500">{formatDate(item.created_at, true)}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-slate-500">No recent activity.</p>
+                )}
               </Panel>
             </div>
-          )}
-        </Resource>
-      </div>
+          );
+        }}
+      </Resource>
     </>
+  );
+}
+
+function ProjectList({ items, empty }: { items: { id: string; name: string; customer_name: string; status: string; updated_at: string }[]; empty: string }) {
+  if (!items.length) return <p className="text-sm text-slate-500">{empty}</p>;
+  return (
+    <ul className="divide-y divide-slate-100">
+      {items.map((project) => (
+        <li key={project.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+          <div>
+            <Link href={projectUrl(project.id, "requirements")} className="font-medium text-slate-900 hover:text-indigo-600">{project.name}</Link>
+            <p className="mt-1 text-xs text-slate-500">{project.customer_name || "Customer not set"} · {formatDate(project.updated_at, true)}</p>
+          </div>
+          <StatusBadge status={project.status} />
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -87,15 +87,19 @@ def load_export(db: Session, project: Project, require_proposal: bool = True) ->
         .where(SolutionArchitecture.project_id == project.id)
         .order_by(SolutionArchitecture.version.desc())
     )
+    settings = version.settings if version else {}
     return {
         "title": proposal.title if proposal else project.name,
         "status": proposal.status if proposal else "draft",
         "version": proposal.current_version if proposal else 0,
         "sections": sorted(version.sections, key=lambda s: s["number"]) if version else [],
-        "settings": version.settings if version else {},
+        "settings": settings,
         "bom": bom,
         "architecture": architecture.data if architecture else None,
-        "customer": project.customer_name,
+        "customer": (settings or {}).get("customer_name") or project.customer_name,
+        "customer_contact": (settings or {}).get("customer_contact") or "",
+        "customer_email": (settings or {}).get("customer_email") or "",
+        "customer_phone": (settings or {}).get("customer_phone") or "",
     }
 
 
@@ -190,6 +194,12 @@ def render_docx(data: dict) -> bytes:
     meta.runs[0].font.color.rgb = RGBColor(0x55, 0x55, 0x55)
     if data["customer"]:
         doc.add_paragraph(f"Prepared for: {data['customer']}")
+    if data.get("customer_contact"):
+        doc.add_paragraph(f"Contact: {data['customer_contact']}")
+    if data.get("customer_email"):
+        doc.add_paragraph(f"Email: {data['customer_email']}")
+    if data.get("customer_phone"):
+        doc.add_paragraph(f"Phone: {data['customer_phone']}")
     if data["settings"].get("prepared_by"):
         doc.add_paragraph(f"Prepared by: {data['settings']['prepared_by']}")
     for kind, value in section_blocks(data):
@@ -257,6 +267,12 @@ def render_pdf(data: dict) -> bytes:
     story = [Paragraph(escape(data["title"]), title), Paragraph(escape(status_label(data)), body)]
     if data["customer"]:
         story.append(Paragraph(escape("Prepared for: " + data["customer"]), body))
+    if data.get("customer_contact"):
+        story.append(Paragraph(escape("Contact: " + data["customer_contact"]), body))
+    if data.get("customer_email"):
+        story.append(Paragraph(escape("Email: " + data["customer_email"]), body))
+    if data.get("customer_phone"):
+        story.append(Paragraph(escape("Phone: " + data["customer_phone"]), body))
     if data["settings"].get("prepared_by"):
         story.append(Paragraph(escape("Prepared by: " + data["settings"]["prepared_by"]), body))
     for kind, value in section_blocks(data):

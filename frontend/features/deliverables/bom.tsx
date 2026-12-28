@@ -29,6 +29,41 @@ const totalLabels: [keyof CostTotals, string][] = [
   ["first_year", "First-year total"],
 ];
 
+function CommercialTotals({ groups }: { groups: [string, CurrencyCostSummary][] }) {
+  const [discount, setDiscount] = useState("0");
+  const [vat, setVat] = useState("15");
+  const discountRate = Math.max(0, Number(discount) || 0);
+  const vatRate = Math.max(0, Number(vat) || 0);
+  return (
+    <Panel title="Commercial totals" description="Discount and VAT recalculate from the current first-year totals. Enter supplier prices on each line as user-provided prices.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="text-sm">
+          <span className="mb-1 block font-medium text-slate-700">Discount %</span>
+          <input className="h-10 w-full rounded-lg border border-slate-200 px-3" inputMode="decimal" value={discount} onChange={(event) => setDiscount(event.target.value)} />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block font-medium text-slate-700">VAT %</span>
+          <input className="h-10 w-full rounded-lg border border-slate-200 px-3" inputMode="decimal" value={vat} onChange={(event) => setVat(event.target.value)} />
+        </label>
+      </div>
+      <dl className="mt-4 space-y-2 text-sm">
+        {groups.map(([currency, group]) => {
+          const subtotal = Number(group.totals.first_year || 0);
+          const afterDiscount = subtotal * (1 - discountRate / 100);
+          const grand = afterDiscount * (1 + vatRate / 100);
+          return (
+            <div key={currency} className="rounded-lg bg-slate-50 p-3">
+              <div className="flex justify-between gap-3"><dt>Subtotal · {currency}</dt><dd className="tabular-nums">{formatMoney(subtotal, currency)}</dd></div>
+              <div className="mt-1 flex justify-between gap-3"><dt>After discount</dt><dd className="tabular-nums">{formatMoney(afterDiscount, currency)}</dd></div>
+              <div className="mt-1 flex justify-between gap-3 font-semibold"><dt>Grand total</dt><dd className="tabular-nums">{formatMoney(grand, currency)}</dd></div>
+            </div>
+          );
+        })}
+      </dl>
+    </Panel>
+  );
+}
+
 function currencyGroups(summary: BOMSummary): [string, CurrencyCostSummary][] {
   if (summary.totals_by_currency && Object.keys(summary.totals_by_currency).length) {
     return Object.entries(summary.totals_by_currency);
@@ -74,6 +109,9 @@ export function BOMTab() {
               </div>
             </div>
 
+            <Alert>
+              Review description, vendor, model, quantity, unit price, and total. Licensing, support, warranty, and services can be added as line items. Enter a supplier price as a user-provided price. Totals recalculate when you save an edit. Approve this stage before the proposal.
+            </Alert>
             <Alert tone={summary.status === "verified" ? "info" : "warning"} title={summary.status === "incomplete" ? "Incomplete cost estimate" : "Cost estimate"}>
               {summary.disclaimer}
               {summary.missing_prices > 0 && ` ${summary.missing_prices} ${summary.missing_prices === 1 ? "item requires" : "items require"} a quotation.`}
@@ -98,7 +136,7 @@ export function BOMTab() {
                 <Table>
                   <THead>
                     <TR>
-                      <TH>#</TH><TH>Product</TH><TH>Quantity</TH><TH>Unit price</TH><TH>Extended price</TH><TH>Price status</TH><TH>Cost type</TH><TH><span className="sr-only">Actions</span></TH>
+                      <TH>#</TH><TH>Description</TH><TH>Vendor</TH><TH>Model</TH><TH>SKU</TH><TH>Quantity</TH><TH>Unit price</TH><TH>Total</TH><TH>Price status</TH><TH><span className="sr-only">Actions</span></TH>
                     </TR>
                   </THead>
                   <TBody>
@@ -106,21 +144,20 @@ export function BOMTab() {
                       <TR key={`${item.item_number}-${index}`}>
                         <TD>{item.item_number}</TD>
                         <TD className="min-w-52">
-                          <p className="font-medium text-slate-900">{item.product || item.description || "Unnamed item"}</p>
-                          <p className="mt-1 text-xs text-slate-500">{[item.vendor, item.category].filter(Boolean).join(" · ")}</p>
+                          <p className="font-medium text-slate-900">{item.description || item.product || "Unnamed item"}</p>
+                          <p className="mt-1 text-xs text-slate-500">{[item.category, item.is_implementation ? "Services" : item.recurrence !== "none" ? "Support and warranty" : ""].filter(Boolean).join(" · ")}</p>
                           <div className="mt-1 flex flex-wrap gap-1">
                             {item.optional && <Badge>Optional</Badge>}
-                            {item.is_implementation && <Badge tone="info">Implementation</Badge>}
+                            {item.is_implementation && <Badge tone="info">Services</Badge>}
                           </div>
                         </TD>
+                        <TD>{item.vendor || "—"}</TD>
+                        <TD>{item.product || "—"}</TD>
+                        <TD className="text-xs text-slate-600">{item.notes || "—"}</TD>
                         <TD className="whitespace-nowrap">{item.quantity === null ? <span className="text-amber-700">Missing</span> : `${formatNumber(item.quantity)} ${item.unit}`}</TD>
                         <TD className="whitespace-nowrap tabular-nums">{item.unit_price === null ? "—" : formatMoney(item.unit_price, item.currency)}</TD>
                         <TD className="whitespace-nowrap tabular-nums">{item.extended_price === null ? <span className="text-amber-700">Not calculated</span> : formatMoney(item.extended_price, item.currency)}</TD>
                         <TD><StatusBadge status={item.price_status} label={priceLabel(item.price_status)} /></TD>
-                        <TD className="whitespace-nowrap text-xs">
-                          {humanize(item.cost_type)}{item.recurrence !== "none" ? ` · ${humanize(item.recurrence)}` : ""}
-                          <span className="mt-1 block text-slate-500">{item.expense_type}</span>
-                        </TD>
                         <TD>
                           <div className="flex justify-end gap-1">
                             <Button variant="ghost" size="icon" aria-label={`View item ${item.item_number}`} onClick={() => setViewing(item)}><Eye /></Button>
@@ -165,6 +202,8 @@ export function BOMTab() {
                 </Table>
               </Panel>
             )}
+
+            {bom.items.length > 0 && <CommercialTotals groups={groups} />}
 
             {bom.items.length > 0 && groups.map(([currency, group]) => (
               <div key={currency} className="grid gap-5 lg:grid-cols-2">

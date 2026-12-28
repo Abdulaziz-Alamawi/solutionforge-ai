@@ -31,7 +31,7 @@ from app.services.mail import mail_configured, send_mail
 from app.services.revisions import invalidate_project
 from app.usage_management.trials import require_active_trial
 from app.utils.serialize import serialize
-from app.workflows.persistence import save_architecture, save_bom
+from app.workflows.persistence import bom_dict, save_architecture, save_bom
 
 router = APIRouter(tags=["Deliverables"])
 
@@ -207,10 +207,94 @@ def products(project_id: str, user: User = Depends(current_user), db: Session = 
     ).all()
     run = latest(db, WorkflowRun, project_id)
     return {
-        "items": [serialize(r) for r in rows],
+        "items": [{**serialize(r), "selected": bool((r.data or {}).get("selected"))} for r in rows],
         "sources": [serialize(s) for s in sources],
         "limitations": (run.state or {}).get("research_limitations", []) if run else [],
     }
+
+
+class ProductSelectRequest(StrictModel):
+    product_ids: list[str] = Field(default_factory=list, max_length=50)
+
+
+def apply_selected_products(db: Session, project, selected: list[ProductRecommendation]) -> None:
+    from app.models import BOMItem
+
+    rows = db.scalars(select(BOMItem).where(BOMItem.project_id == project.id).order_by(BOMItem.item_number)).all()
+    items = [bom_dict(row) for row in rows]
+    for product in selected:
+        specs = "; ".join(
+            f"{spec.get('name')}: {spec.get('value')}"
+            for spec in (product.data or {}).get("specifications") or []
+            if spec.get("name")
+        )
+        category = str((product.data or {}).get("category") or "")
+        match = next(
+            (
+                item for item in items
+                if (category and item.get("category", "").lower() == category.lower())
+                or (item.get("product") or "").lower() == product.product_name.lower()
+            ),
+            None,
+        )
+        if match:
+            match["vendor"] = product.vendor
+            match["product"] = product.product_name
+            if specs:
+                match["technical_specifications"] = specs
+            if product.data.get("reason") and not match.get("description"):
+                match["description"] = product.data["reason"]
+        else:
+            items.append({
+                "category": category or "Hardware",
+                "vendor": product.vendor,
+                "product": product.product_name,
+                "description": (product.data or {}).get("reason") or product.product_name,
+                "technical_specifications": specs,
+                "quantity": 1,
+                "unit": "unit",
+                "unit_price": None,
+                "currency": project.currency.split(",")[0],
+                "price_source": "",
+                "price_status": "unavailable",
+                "cost_type": "one_time",
+                "expense_type": "CAPEX",
+                "recurrence": "none",
+                "is_implementation": False,
+                "optional": False,
+                "assumptions": "Added from the chosen product research option.",
+                "notes": "",
+            })
+    if items:
+        run = latest(db, WorkflowRun, project.id)
+        save_bom(db, project.id, items, project.currency, run.id if run else None)
+        sync_workflow(db, project.id, bom=items)
+
+
+@router.put("/projects/{project_id}/products/selection")
+def select_products(
+    project_id: str,
+    body: ProductSelectRequest,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    project = editable(db, user, project_id)
+    rows = db.scalars(
+        select(ProductRecommendation).where(ProductRecommendation.project_id == project.id)
+    ).all()
+    known = {row.id for row in rows}
+    chosen = [product_id for product_id in body.product_ids if product_id in known]
+    selected = []
+    for row in rows:
+        data = dict(row.data or {})
+        data["selected"] = row.id in chosen
+        row.data = data
+        if data["selected"]:
+            selected.append(row)
+    apply_selected_products(db, project, selected)
+    log_activity(db, user, "products.selected", "Updated chosen products for this case.", project)
+    db.commit()
+    return products(project_id, user, db)
 
 
 @router.get("/projects/{project_id}/bom")
@@ -418,6 +502,16 @@ def proposal_version(
 class ProposalSettings(StrictModel):
     include_diagrams: bool = True
     prepared_by: str = Field(default="", max_length=200)
+    customer_name: str = Field(default="", max_length=200)
+    customer_id: str = Field(default="", max_length=80)
+    customer_contact: str = Field(default="", max_length=200)
+    customer_email: str = Field(default="", max_length=200)
+    customer_phone: str = Field(default="", max_length=80)
+    rfp_reference: str = Field(default="", max_length=120)
+    proposal_reference: str = Field(default="", max_length=120)
+    proposal_date: str = Field(default="", max_length=40)
+    validity: str = Field(default="", max_length=120)
+    commercial_terms: str = Field(default="", max_length=4000)
 
 
 class ProposalUpdate(StrictModel):
@@ -460,6 +554,8 @@ def update_proposal(
         raise AppError(409, "version_conflict", "The proposal was changed by another request. Reload it before saving.")
     proposal.current_version += 1
     proposal.title = body.title
+    if body.settings.customer_name.strip():
+        project.customer_name = body.settings.customer_name.strip()
     sections = [s.model_dump() for s in body.sections]
     db.add(
         ProposalVersion(

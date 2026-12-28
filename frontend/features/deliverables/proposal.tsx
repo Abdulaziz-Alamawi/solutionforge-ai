@@ -23,6 +23,16 @@ interface Draft {
   sections: ProposalSection[];
   include_diagrams: boolean;
   prepared_by: string;
+  customer_name: string;
+  customer_id: string;
+  customer_contact: string;
+  customer_email: string;
+  customer_phone: string;
+  rfp_reference: string;
+  proposal_reference: string;
+  proposal_date: string;
+  validity: string;
+  commercial_terms: string;
   base_version: number;
 }
 
@@ -33,6 +43,16 @@ function toDraft(data: ProposalResponse): Draft | null {
     sections: [...data.current.sections].sort((a, b) => a.number - b.number),
     include_diagrams: data.current.settings?.include_diagrams ?? true,
     prepared_by: data.current.settings?.prepared_by ?? "",
+    customer_name: data.current.settings?.customer_name || "",
+    customer_id: data.current.settings?.customer_id || "",
+    customer_contact: data.current.settings?.customer_contact || "",
+    customer_email: data.current.settings?.customer_email || "",
+    customer_phone: data.current.settings?.customer_phone || "",
+    rfp_reference: data.current.settings?.rfp_reference || "",
+    proposal_reference: data.current.settings?.proposal_reference || "",
+    proposal_date: data.current.settings?.proposal_date || "",
+    validity: data.current.settings?.validity || "",
+    commercial_terms: data.current.settings?.commercial_terms || "",
     base_version: data.proposal.current_version,
   };
 }
@@ -74,7 +94,7 @@ function ProposalEditor({ data }: { data: ProposalResponse }) {
   }
 
   const initial = toDraft(data)!;
-  const dirty = editing && JSON.stringify(draft) !== JSON.stringify(initial);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const conflict = editing && draft.base_version !== currentVersion;
 
   useEffect(() => {
@@ -95,7 +115,20 @@ function ProposalEditor({ data }: { data: ProposalResponse }) {
       () => put<{ message: string; version: number; validation: Validation | null }>(`/projects/${project.id}/proposals`, {
         title: draft.title.trim(),
         sections: draft.sections,
-        settings: { include_diagrams: draft.include_diagrams, prepared_by: draft.prepared_by.trim() },
+        settings: {
+          include_diagrams: draft.include_diagrams,
+          prepared_by: draft.prepared_by.trim(),
+          customer_name: draft.customer_name.trim(),
+          customer_id: draft.customer_id.trim(),
+          customer_contact: draft.customer_contact.trim(),
+          customer_email: draft.customer_email.trim(),
+          customer_phone: draft.customer_phone.trim(),
+          rfp_reference: draft.rfp_reference.trim(),
+          proposal_reference: draft.proposal_reference.trim(),
+          proposal_date: draft.proposal_date.trim(),
+          validity: draft.validity.trim(),
+          commercial_terms: draft.commercial_terms.trim(),
+        },
         base_version: draft.base_version,
         change_note: changeNote.trim() || "Edited by user",
       }),
@@ -131,6 +164,27 @@ function ProposalEditor({ data }: { data: ProposalResponse }) {
           )}
         </div>
         <p className="mt-3 text-xs text-slate-500">Exports use the latest saved version. Review and approve the proposal before sharing it externally.</p>
+      </Panel>
+
+      <Panel title="Proposal details" description="Edit the customer and commercial details before export. Uncertain prices stay marked as estimates.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Customer name"><Input maxLength={200} value={draft.customer_name} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, customer_name: e.target.value })} /></Field>
+          <Field label="Customer ID"><Input maxLength={80} value={draft.customer_id} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, customer_id: e.target.value })} /></Field>
+          <Field label="RFP reference"><Input maxLength={120} value={draft.rfp_reference} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, rfp_reference: e.target.value })} /></Field>
+          <Field label="Proposal reference"><Input maxLength={120} value={draft.proposal_reference} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, proposal_reference: e.target.value })} /></Field>
+          <Field label="Contact"><Input maxLength={200} value={draft.customer_contact} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, customer_contact: e.target.value })} /></Field>
+          <Field label="Contact email"><Input maxLength={200} value={draft.customer_email} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, customer_email: e.target.value })} /></Field>
+          <Field label="Contact phone"><Input maxLength={80} value={draft.customer_phone} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, customer_phone: e.target.value })} /></Field>
+          <Field label="Prepared by"><Input maxLength={200} value={draft.prepared_by} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, prepared_by: e.target.value })} /></Field>
+          <Field label="Date"><Input maxLength={40} value={draft.proposal_date} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, proposal_date: e.target.value })} /></Field>
+          <Field label="Validity"><Input maxLength={120} value={draft.validity} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, validity: e.target.value })} /></Field>
+          <Field label="Commercial terms" className="sm:col-span-2"><Textarea rows={3} maxLength={4000} value={draft.commercial_terms} disabled={!proposalEditable} onChange={(e) => setDraft({ ...draft, commercial_terms: e.target.value })} /></Field>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <Button size="sm" disabled={!proposalEditable || !dirty} loading={action.pending} onClick={() => void save()}>
+            Save proposal details
+          </Button>
+        </div>
       </Panel>
 
       {data.proposal!.status === "outdated" && (
@@ -270,6 +324,16 @@ function ProposalEditor({ data }: { data: ProposalResponse }) {
               sections: [...old.sections].sort((a, b) => a.number - b.number),
               include_diagrams: old.settings?.include_diagrams ?? true,
               prepared_by: old.settings?.prepared_by ?? "",
+              customer_name: old.settings?.customer_name || "",
+              customer_id: old.settings?.customer_id || "",
+              customer_contact: old.settings?.customer_contact || "",
+              customer_email: old.settings?.customer_email || "",
+              customer_phone: old.settings?.customer_phone || "",
+              rfp_reference: old.settings?.rfp_reference || "",
+              proposal_reference: old.settings?.proposal_reference || "",
+              proposal_date: old.settings?.proposal_date || "",
+              validity: old.settings?.validity || "",
+              commercial_terms: old.settings?.commercial_terms || "",
             });
             setChangeNote(`Restored content from version ${old.version}`);
             setEditing(true);

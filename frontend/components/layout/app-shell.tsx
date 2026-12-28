@@ -4,8 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity, ArrowLeft, Bot, ChevronRight, FileSearch, FileText, FolderKanban,
-  Gauge, LayoutDashboard, ListChecks, LogOut, Menu, Network, Search, Settings,
+  Activity, ArrowLeft, Bot, ChevronRight, FolderKanban,
+  Gauge, LayoutDashboard, LogOut, Menu, Settings,
   ShieldCheck, SlidersHorizontal, Users, type LucideIcon,
 } from "lucide-react";
 import { Brand } from "./brand";
@@ -31,18 +31,13 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: "Start",
     items: [
       { href: "/dashboard", label: "Home", icon: LayoutDashboard },
-      { href: "/rfp-analysis", label: "RFP Analysis", icon: FileSearch },
-      { href: "/solution-architect", label: "Solution Architect", icon: Network },
-      { href: "/product-research", label: "Product Research", icon: Search },
-      { href: "/bom", label: "Bill of Materials", icon: ListChecks },
-      { href: "/proposals", label: "Proposals", icon: FileText },
+      { href: "/projects", label: "Projects", icon: FolderKanban },
     ],
   },
   {
     label: "Workspace",
     items: [
-      { href: "/projects", label: "Projects", icon: FolderKanban },
-      { href: "/activity", label: "Agent Activity", icon: Bot },
+      { href: "/activity", label: "Activity", icon: Bot },
     ],
   },
   {

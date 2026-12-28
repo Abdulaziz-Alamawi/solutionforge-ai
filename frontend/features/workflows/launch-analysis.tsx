@@ -175,7 +175,7 @@ export function LaunchAnalysis({
       )}
       <Panel title="Start AI analysis" description="Each new workflow uses one RFP analysis from your allowance.">
         <div className="space-y-5">
-          <ModeSelector mode={mode} onChange={setMode} />
+          {initialMode !== "analysis" && <ModeSelector mode={mode} onChange={setMode} />}
           {workflows.data && workflows.data.items.length > 0 && (
             <Alert tone="warning">Starting a new workflow may replace existing project deliverables. Previous failed or interrupted workflows will no longer be resumable.</Alert>
           )}

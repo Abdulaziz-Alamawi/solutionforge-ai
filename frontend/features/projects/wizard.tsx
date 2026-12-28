@@ -161,8 +161,8 @@ function Wizard({ initial, currency = "SAR" }: { initial?: Project; currency?: s
   return (
     <>
       <PageHeader
-        title={initial ? "Continue project setup" : "New solution"}
-        description="Provide the project context, review your requirements, and start coordinated AI analysis."
+        title={initial ? "Continue project setup" : "New Project"}
+        description="Create a project, add the customer RFP, and start RFP Analysis inside that project."
         actions={project ? <Button asChild variant="outline"><Link href={projectUrl(project.id)}>Open saved project</Link></Button> : undefined}
       />
       <div className="grid items-start gap-6 xl:grid-cols-[250px_minmax(0,1fr)]">
@@ -364,7 +364,7 @@ function Wizard({ initial, currency = "SAR" }: { initial?: Project; currency?: s
                   ))}
                 </dl>
               </Panel>
-              <LaunchAnalysis project={project} showEstimate={false} onStarted={() => router.push(projectUrl(project.id, "analysis"))} />
+              <LaunchAnalysis project={project} initialMode="analysis" showEstimate={false} onStarted={() => router.push(projectUrl(project.id, "requirements"))} />
               <div className="flex justify-between gap-3">
                 <Button variant="outline" onClick={() => setStep(5)}><ArrowLeft /> Back</Button>
                 <Button asChild variant="ghost"><Link href={projectUrl(project.id)}>Finish later</Link></Button>

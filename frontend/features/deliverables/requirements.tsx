@@ -111,7 +111,7 @@ export function RequirementsTab({ includeAnalysis = false }: { includeAnalysis?:
             if (!rfp) return <Alert>Results will appear here when the analysis finishes.</Alert>;
             return (
               <div className="space-y-5">
-                <Panel title="RFP summary"><TextBlock>{String(rfp.summary || "")}</TextBlock></Panel>
+                <Panel title="Requirements Summary"><TextBlock>{String(rfp.summary || "")}</TextBlock></Panel>
                 <div className="grid gap-5 lg:grid-cols-2">
                   {["missing_information", "contradictions", "critical_decisions", "risks", "clarification_questions"].map((key) => (
                     <Panel key={key} title={humanize(key)}>
@@ -137,7 +137,7 @@ export function RequirementsTab({ includeAnalysis = false }: { includeAnalysis?:
 
           return (
             <>
-              <Panel title={`Requirements matrix (${data.items.length})`} description="Extracted requirements are distinguished from the original statements in your documents." contentClassName="p-0">
+              <Panel title={`Compliance Matrix (${data.items.length})`} description="Technical and functional requirements, mandatory items, quantities, and specifications." contentClassName="p-0">
                 {data.items.length === 0 ? (
                   <EmptyState icon={FileSearch} title="No extracted requirements" description="Paste an RFP or upload a document above to extract and classify requirements." />
                 ) : (

@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Play } from "lucide-react";
 import { useApi } from "@/hooks/use-api";
-import { ApiError, patch, post } from "@/services/api";
+import { post } from "@/services/api";
 import type { Project, Trial, Workflow } from "@/types/api";
 import { Panel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,11 +23,10 @@ function projectName(text: string, file: File | null) {
 
 export function SectionStart({
   kind,
-  projects,
   onStarted,
 }: {
   kind: ModuleKind;
-  projects: Project[];
+  projects?: Project[];
   onStarted: (projectId: string) => void;
 }) {
   const trial = useApi<Trial>("/trial/status");
@@ -39,7 +38,7 @@ export function SectionStart({
 
   const canSubmit = Boolean(prompt.trim() || file);
 
-  async function createOrReuse(): Promise<Project> {
+  async function createCase(): Promise<Project> {
     const body = {
       name: projectName(prompt, file),
       domain: "infrastructure",
@@ -49,19 +48,7 @@ export function SectionStart({
       idempotency_key: startKey.current || uniqueId(),
     };
     startKey.current = body.idempotency_key;
-    try {
-      return await post<Project>("/projects", body);
-    } catch (error) {
-      if (!(error instanceof ApiError) || error.code !== "projects_limit_reached") throw error;
-      const existing = projects.find((project) => !project.archived_at);
-      if (!existing) throw error;
-      const combined = [existing.requirements_text.trim(), prompt.trim()].filter(Boolean).join("\n\n").slice(0, 50000);
-      return patch<Project>(`/projects/${existing.id}`, {
-        requirements_text: combined,
-        domain: existing.domain || "infrastructure",
-        ...(prompt.trim() ? { description: prompt.trim().slice(0, 10000) } : {}),
-      });
-    }
+    return post<Project>("/projects", body);
   }
 
   async function submit(event: FormEvent) {
@@ -78,7 +65,7 @@ export function SectionStart({
       }
     }
     const result = await action.run(async () => {
-      const project = await createOrReuse();
+      const project = await createCase();
       if (file) {
         const body = new FormData();
         body.append("file", file);
@@ -122,6 +109,8 @@ export function SectionStart({
         {trial.data && (
           <p className="text-xs text-slate-500">
             {trial.data.analyses.remaining} of {trial.data.analyses.limit} analyses remaining.
+            {" "}
+            {trial.data.projects.remaining} of {trial.data.projects.limit} cases remaining.
           </p>
         )}
         <ErrorState error={trial.error} retry={trial.reload} />

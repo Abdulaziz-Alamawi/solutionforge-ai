@@ -6,45 +6,45 @@ import { ArrowRight } from "lucide-react";
 import { useProject } from "@/features/projects/project-context";
 import { refreshAll } from "@/hooks/use-api";
 import { post } from "@/services/api";
-import type { Workflow } from "@/types/api";
+import type { Project, Workflow } from "@/types/api";
 import { Panel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { ErrorState } from "@/components/shared/resource";
 import { useAction } from "@/components/shared/actions";
 import { cn, uniqueId } from "@/lib/utils";
+import { rememberCase } from "@/lib/case";
 import type { ModuleKind } from "./section-start";
 
-const stages: { kind: ModuleKind | "send"; href: string; label: string }[] = [
-  { kind: "requirements", href: "/rfp-analysis", label: "RFP" },
-  { kind: "architecture", href: "/solution-architect", label: "Architecture" },
-  { kind: "products", href: "/product-research", label: "Products" },
-  { kind: "bom", href: "/bom", label: "Costs" },
-  { kind: "proposal", href: "/proposals", label: "Proposal" },
-  { kind: "send", href: "/proposals", label: "Send" },
+const stages: { kind: ModuleKind; href: string; label: string }[] = [
+  { kind: "requirements", href: "/rfp-analysis", label: "1. RFP" },
+  { kind: "architecture", href: "/solution-architect", label: "2. Architecture" },
+  { kind: "products", href: "/product-research", label: "3. Products" },
+  { kind: "bom", href: "/bom", label: "4. Costs" },
+  { kind: "proposal", href: "/proposals", label: "5. Proposal" },
 ];
 
-const nextHref: Record<ModuleKind, string> = {
-  requirements: "/solution-architect",
-  architecture: "/product-research",
-  products: "/bom",
-  bom: "/proposals",
-  proposal: "/proposals",
+const nextStep: Record<ModuleKind, { href: string; label: string } | null> = {
+  requirements: { href: "/solution-architect", label: "Go to Solution Architect" },
+  architecture: { href: "/product-research", label: "Go to Product Research" },
+  products: { href: "/bom", label: "Go to Bill of Materials" },
+  bom: { href: "/proposals", label: "Go to Proposal" },
+  proposal: null,
 };
 
 export function CaseStepper({ kind, projectId }: { kind: ModuleKind; projectId?: string }) {
   const query = projectId ? `?project=${encodeURIComponent(projectId)}` : "";
-  const current = kind === "proposal" ? "proposal" : kind;
   return (
     <nav aria-label="Case stages" className="overflow-x-auto">
       <ol className="flex min-w-max items-center gap-2">
         {stages.map((stage, index) => {
-          const active = stage.kind === current || (kind === "proposal" && stage.kind === "send");
+          const active = stage.kind === kind;
           return (
             <li key={stage.label} className="flex items-center gap-2">
               {index > 0 && <span className="text-slate-300">→</span>}
               <Link
                 href={`${stage.href}${query}`}
+                onClick={() => projectId && rememberCase(projectId)}
                 className={cn(
                   "rounded-full px-3 py-1 text-xs font-medium",
                   active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
@@ -60,12 +60,51 @@ export function CaseStepper({ kind, projectId }: { kind: ModuleKind; projectId?:
   );
 }
 
+export function CasePicker({
+  kind,
+  projects,
+}: {
+  kind: ModuleKind;
+  projects: Project[];
+}) {
+  const open = projects.filter((project) => !project.archived_at);
+  return (
+    <Panel title="Choose a case" description="Each case stays separate. Start from the customer RFP, then continue that same case.">
+      <div className="space-y-4">
+        <Button asChild>
+          <Link href="/rfp-analysis?new=1">Start a new case <ArrowRight /></Link>
+        </Button>
+        {open.length > 0 && (
+          <ul className="divide-y divide-slate-100">
+            {open.map((project) => (
+              <li key={project.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="font-medium text-slate-900">{project.name}</p>
+                  <p className="mt-1 text-xs text-slate-500">{project.customer_name || "Customer not set"}</p>
+                </div>
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    href={`${stages.find((stage) => stage.kind === kind)?.href || "/rfp-analysis"}?project=${encodeURIComponent(project.id)}`}
+                    onClick={() => rememberCase(project.id)}
+                  >
+                    Open this case
+                  </Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 export function CaseEmpty({ kind }: { kind: ModuleKind }) {
   return (
     <Panel title="Start with the customer RFP" description="Upload or paste one RFP. Architecture, products, costs, and the proposal all continue from that same case.">
       <Button asChild>
-        <Link href="/rfp-analysis">
-          Open RFP Analysis <ArrowRight />
+        <Link href="/rfp-analysis?new=1">
+          Start a new case <ArrowRight />
         </Link>
       </Button>
       {kind !== "requirements" && (
@@ -87,25 +126,26 @@ export function CaseContinue({ kind }: { kind: ModuleKind }) {
   const analysisDone = latest?.mode === "analysis" && latest.status === "completed";
   const analysisWaiting = latest?.mode === "analysis" && latest.status === "awaiting_approval";
   const analysisRunning = latest?.mode === "analysis" && ["queued", "running"].includes(latest.status);
-  const fullDone = latest?.mode === "full" && latest.status === "completed";
   const query = `?project=${encodeURIComponent(project.id)}`;
+  const next = nextStep[kind];
 
-  async function continueCase() {
-    const result = await action.run(
-      () => post<Workflow>(`/projects/${project.id}/continue`, { idempotency_key: uniqueId() }),
-      "Continuing this case from the analyzed RFP.",
-    );
-    if (result.ok) {
+  async function goToArchitect() {
+    rememberCase(project.id);
+    if (analysisDone) {
+      const result = await action.run(
+        () => post<Workflow>(`/projects/${project.id}/continue`, { idempotency_key: uniqueId() }),
+        "Continuing this case from the analyzed RFP.",
+      );
+      if (!result.ok) return;
       refreshAll();
-      router.push(`/solution-architect${query}`);
     }
+    router.push(`/solution-architect${query}`);
   }
 
   if (analysisRunning) {
     return (
       <Alert>
-        The customer RFP is still being analyzed. Stay on RFP Analysis until the requirements are ready.{" "}
-        <Link href={`/rfp-analysis${query}`} className="font-medium underline">Open RFP Analysis</Link>
+        The customer RFP is still being analyzed. Stay on this page until the requirements are ready.
       </Alert>
     );
   }
@@ -113,44 +153,35 @@ export function CaseContinue({ kind }: { kind: ModuleKind }) {
   if (analysisWaiting) {
     return (
       <Alert tone="warning">
-        Review and approve the RFP requirements before continuing this case.{" "}
-        <Link href={`/rfp-analysis${query}`} className="font-medium underline">Open RFP Analysis</Link>
+        Review and approve the extracted requirements, then go to Solution Architect.
       </Alert>
     );
   }
 
-  if (analysisDone) {
+  if (kind === "requirements" && (analysisDone || latest?.mode === "full")) {
     return (
       <Panel
-        title="Continue this case"
-        description="The RFP is analyzed. Continue into architecture, product research, costs, and the proposal without uploading the RFP again."
+        title="Requirements are ready"
+        description="Review the extracted requirements, then continue this same case."
       >
         <ErrorState error={action.error} />
-        <Button loading={action.pending} onClick={() => void continueCase()}>
-          Continue from analyzed RFP <ArrowRight />
+        <Button loading={action.pending} onClick={() => void goToArchitect()}>
+          Go to Solution Architect <ArrowRight />
         </Button>
       </Panel>
     );
   }
 
-  if (kind !== "proposal" && (fullDone || (latest?.mode === "full" && latest.status !== "failed"))) {
-    const href = `${nextHref[kind]}${query}`;
-    const labels: Record<ModuleKind, string> = {
-      requirements: "Open architecture",
-      architecture: "Open product research",
-      products: "Open costs",
-      bom: "Open proposal",
-      proposal: "Send proposal",
-    };
-    if (fullDone || latest?.mode === "full") {
-      return (
-        <div className="flex justify-end">
-          <Button asChild variant="outline">
-            <Link href={href}>{labels[kind]} <ArrowRight /></Link>
-          </Button>
-        </div>
-      );
-    }
+  if (next && latest?.mode === "full") {
+    return (
+      <div className="flex justify-end">
+        <Button asChild>
+          <Link href={`${next.href}${query}`} onClick={() => rememberCase(project.id)}>
+            {next.label} <ArrowRight />
+          </Link>
+        </Button>
+      </div>
+    );
   }
 
   if (kind !== "requirements" && !latest) {

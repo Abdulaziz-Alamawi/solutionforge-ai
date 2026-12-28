@@ -58,6 +58,7 @@ export interface Product extends RecordBase {
   product_name: string;
   vendor: string;
   verification_status: string;
+  selected?: boolean;
   data: {
     category?: string;
     specifications?: { name: string; value: string }[];
@@ -186,7 +187,20 @@ export interface ProposalVersion extends RecordBase {
   version: number;
   change_note: string;
   sections: ProposalSection[];
-  settings: { include_diagrams?: boolean; prepared_by?: string };
+  settings: {
+    include_diagrams?: boolean;
+    prepared_by?: string;
+    customer_name?: string;
+    customer_id?: string;
+    customer_contact?: string;
+    customer_email?: string;
+    customer_phone?: string;
+    rfp_reference?: string;
+    proposal_reference?: string;
+    proposal_date?: string;
+    validity?: string;
+    commercial_terms?: string;
+  };
 }
 
 export interface ProposalResponse {

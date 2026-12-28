@@ -12,30 +12,26 @@ import { Tabs } from "@/components/ui/tabs";
 import { Resource } from "@/components/shared/resource";
 import { ConfirmButton } from "@/components/shared/actions";
 import { ProjectProvider, useProject } from "./project-context";
-import { OverviewTab } from "./overview";
 import { DocumentManager } from "@/features/documents/document-manager";
 import { RequirementsTab } from "@/features/deliverables/requirements";
-import { AnalysisTab } from "@/features/workflows/analysis-tab";
 import { ArchitectureTab } from "@/features/deliverables/architecture";
 import { ProductsTab } from "@/features/deliverables/products";
 import { BOMTab } from "@/features/deliverables/bom";
-import { PlanTab } from "@/features/deliverables/plan";
 import { ProposalTab } from "@/features/deliverables/proposal";
-import { ProjectActivityTab, QualityTab } from "@/features/deliverables/quality";
+import { ProposalSend } from "@/features/deliverables/proposal-send";
+import { QualityTab } from "@/features/deliverables/quality";
+import { LaunchAnalysis } from "@/features/workflows/launch-analysis";
+import { SectionRun } from "@/features/workflows/section-run";
+import { StageNext } from "./stage-next";
+import { StageImpactNotice, StageProgress } from "./stage-progress";
 import { projectUrl } from "@/lib/utils";
 
 export const WORKSPACE_TABS = [
-  { value: "overview", label: "Overview" },
-  { value: "documents", label: "Documents" },
-  { value: "requirements", label: "Requirements" },
-  { value: "analysis", label: "AI Analysis" },
-  { value: "architecture", label: "Architecture" },
-  { value: "products", label: "Products" },
-  { value: "bom", label: "BOM" },
-  { value: "plan", label: "Implementation Plan" },
-  { value: "proposal", label: "Proposal" },
-  { value: "quality", label: "QA & Validation" },
-  { value: "activity", label: "Activity History" },
+  { value: "requirements", label: "RFP Analysis" },
+  { value: "architecture", label: "Solution Architect" },
+  { value: "products", label: "Product Research" },
+  { value: "bom", label: "Bill of Materials" },
+  { value: "proposal", label: "Proposal Generation" },
 ];
 
 export function ProjectWorkspace({ id }: { id: string }) {
@@ -57,25 +53,56 @@ export function ProjectDocuments() {
 }
 
 function WorkspaceContent() {
-  const { project, readOnlyReason, workflows } = useProject();
+  const { project, readOnlyReason, workflows, editable } = useProject();
   const router = useRouter();
   const params = useSearchParams();
-  const requested = params.get("tab") || "overview";
-  const tab = WORKSPACE_TABS.some((item) => item.value === requested) ? requested : "overview";
+  const requested = params.get("tab") || "requirements";
+  const tab = WORKSPACE_TABS.some((item) => item.value === requested) ? requested : "requirements";
   const active = workflows.some((workflow) => ["queued", "running", "awaiting_approval"].includes(workflow.status));
 
   const content: Record<string, React.ReactNode> = {
-    overview: <OverviewTab />,
-    documents: <ProjectDocuments />,
-    requirements: <RequirementsTab includeAnalysis />,
-    analysis: <AnalysisTab />,
-    architecture: <ArchitectureTab />,
-    products: <ProductsTab />,
-    bom: <BOMTab />,
-    plan: <PlanTab />,
-    proposal: <ProposalTab />,
-    quality: <QualityTab />,
-    activity: <ProjectActivityTab />,
+    requirements: (
+      <div className="space-y-5">
+        <StageImpactNotice />
+        <ProjectDocuments />
+        {workflows.length === 0 && editable && <LaunchAnalysis project={project} initialMode="analysis" showEstimate={false} />}
+        <SectionRun />
+        <RequirementsTab includeAnalysis />
+        <StageNext stage="requirements" />
+      </div>
+    ),
+    architecture: (
+      <div className="space-y-5">
+        <StageImpactNotice />
+        <SectionRun />
+        <ArchitectureTab />
+        <StageNext stage="architecture" />
+      </div>
+    ),
+    products: (
+      <div className="space-y-5">
+        <StageImpactNotice />
+        <SectionRun />
+        <ProductsTab />
+        <StageNext stage="products" />
+      </div>
+    ),
+    bom: (
+      <div className="space-y-5">
+        <StageImpactNotice />
+        <SectionRun />
+        <BOMTab />
+        <StageNext stage="bom" />
+      </div>
+    ),
+    proposal: (
+      <div className="space-y-5">
+        <SectionRun />
+        <ProposalTab />
+        <QualityTab />
+        <ProposalSend />
+      </div>
+    ),
   };
 
   return (
@@ -115,6 +142,7 @@ function WorkspaceContent() {
             : ""}
         </Alert>
       )}
+      <StageProgress current={tab} />
       <Tabs
         label="Project workspace"
         value={tab}

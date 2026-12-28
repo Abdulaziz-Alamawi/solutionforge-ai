@@ -24,6 +24,9 @@ export function QualityTab() {
 
   return (
     <div className="space-y-5">
+      <Alert title="Quality notes">
+        These notes are for review before final approval. Missing prices, unverified products, and open questions are not presented as facts.
+      </Alert>
       <ApprovalsPanel projectId={project.id} />
       {latest && (
         <Resource query={workflow}>

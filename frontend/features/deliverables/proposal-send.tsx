@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Download, Send } from "lucide-react";
+import Link from "next/link";
+import { Download, Printer, Send } from "lucide-react";
 import { useProject } from "@/features/projects/project-context";
 import { useApi } from "@/hooks/use-api";
 import { post } from "@/services/api";
@@ -11,6 +12,7 @@ import { Field, Input, Textarea } from "@/components/ui/form";
 import { Alert } from "@/components/ui/feedback";
 import { ErrorState } from "@/components/shared/resource";
 import { DownloadButton, useAction } from "@/components/shared/actions";
+import { clearCase } from "@/lib/case";
 
 interface SendStatus {
   email_configured: boolean;
@@ -31,6 +33,7 @@ export function ProposalSend() {
   const [to, setTo] = useState("");
   const [message, setMessage] = useState("");
   const [result, setResult] = useState<SendResult | null>(null);
+  const [printed, setPrinted] = useState(false);
   const action = useAction();
   const ready = Boolean(status.data?.proposal_ready);
   const emailReady = Boolean(status.data?.email_configured);
@@ -47,15 +50,23 @@ export function ProposalSend() {
     if (response.ok) setResult(response.data);
   }
 
+  function printProposal() {
+    window.print();
+    setPrinted(true);
+  }
+
   if (!ready && !status.loading) return null;
 
   return (
     <Panel
-      title="Send proposal"
-      description="Download the proposal, or send it to the customer when email is set up."
+      title="Print and send proposal"
+      description="Save the customer details above, then print. The proposal stays saved under Proposals."
     >
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
+          <Button onClick={printProposal} disabled={!ready}>
+            <Printer /> Print proposal
+          </Button>
           <DownloadButton path={`/projects/${project.id}/exports/pdf`} filename={`solutionforge-${project.id.slice(0, 8)}.pdf`}>
             <Download /> Download PDF
           </DownloadButton>
@@ -63,9 +74,19 @@ export function ProposalSend() {
             <Download /> Download DOCX
           </DownloadButton>
         </div>
+        {printed && (
+          <Alert tone="success" title="Proposal saved">
+            This proposal stays saved under Proposals. You can start a new case when you are ready.
+            <div className="mt-3">
+              <Button asChild variant="outline" size="sm">
+                <Link href="/new-solution" onClick={() => clearCase()}>New Project</Link>
+              </Button>
+            </div>
+          </Alert>
+        )}
         {status.data && !emailReady && (
           <Alert tone="warning" title="Email is not set up">
-            Download the proposal and send it from your own email. The rest of this case stays available.
+            Download or print the proposal and send it from your own email. The rest of this case stays available.
           </Alert>
         )}
         {result && (

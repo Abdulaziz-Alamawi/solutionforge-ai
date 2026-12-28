@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Download, Network, Pencil, RefreshCw } from "lucide-react";
 import { useProject } from "@/features/projects/project-context";
-import { useApi } from "@/hooks/use-api";
-import { post } from "@/services/api";
-import type { Architecture } from "@/types/deliverables";
+import { refreshAll, useApi } from "@/hooks/use-api";
+import { post, put } from "@/services/api";
+import type { Architecture, ArchitectureData } from "@/types/deliverables";
 import { Panel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Field, Input, Textarea } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/feedback";
 import { THead, Table, TBody, TD, TH, TR  } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
@@ -17,6 +18,66 @@ import { BulletList, Disclosure, TextBlock } from "@/components/shared/data-view
 import { MermaidDiagram } from "./mermaid-diagram";
 import { ArchitectureEditor } from "./architecture-editor";
 import { humanize } from "@/lib/utils";
+
+function isServerComponent(component: ArchitectureData["components"][number]) {
+  const text = `${component.name} ${component.kind} ${component.layer} ${component.description}`.toLowerCase();
+  return component.kind === "infrastructure" || /server|compute|host|cpu|ram|hypervisor/.test(text);
+}
+
+function ServerSpecs({ architecture }: { architecture: Architecture }) {
+  const { project, editable } = useProject();
+  const servers = architecture.data.components.filter(isServerComponent);
+  const [drafts, setDrafts] = useState(() => servers.map((component) => ({ ...component })));
+  const action = useAction();
+
+  async function save() {
+    const next: ArchitectureData = {
+      ...architecture.data,
+      components: architecture.data.components.map((component) => drafts.find((item) => item.key === component.key) || component),
+    };
+    const result = await action.run(() => put(`/projects/${project.id}/architecture`, next), "Server specifications saved.");
+    if (result.ok) refreshAll();
+  }
+
+  if (!servers.length) return null;
+
+  return (
+    <Panel title="Suggested server specifications" description="Review the suggested servers and make any small edits before product research.">
+      <div className="space-y-4">
+        {drafts.map((component, index) => (
+          <div key={component.key} className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2">
+            <Field label="Server or component">
+              <Input
+                value={component.name}
+                disabled={!editable}
+                onChange={(event) => setDrafts((current) => current.map((item, i) => i === index ? { ...item, name: event.target.value } : item))}
+              />
+            </Field>
+            <Field label="Layer">
+              <Input
+                value={component.layer}
+                disabled={!editable}
+                onChange={(event) => setDrafts((current) => current.map((item, i) => i === index ? { ...item, layer: event.target.value } : item))}
+              />
+            </Field>
+            <Field label="Specifications" className="sm:col-span-2">
+              <Textarea
+                rows={3}
+                value={component.description}
+                disabled={!editable}
+                onChange={(event) => setDrafts((current) => current.map((item, i) => i === index ? { ...item, description: event.target.value } : item))}
+              />
+            </Field>
+          </div>
+        ))}
+        <ErrorState error={action.error} />
+        <div className="flex justify-end">
+          <Button disabled={!editable} loading={action.pending} onClick={() => void save()}>Save small edits</Button>
+        </div>
+      </div>
+    </Panel>
+  );
+}
 
 export function ArchitectureTab() {
   const { project, editable } = useProject();
@@ -44,6 +105,8 @@ export function ArchitectureTab() {
               </Panel>
             ) : (
               <>
+                <ServerSpecs key={architecture.version} architecture={architecture} />
+
                 <Panel
                   title="Proposed solution"
                   description={`Architecture version ${architecture.version}`}

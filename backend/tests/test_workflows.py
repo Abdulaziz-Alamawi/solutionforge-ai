@@ -125,6 +125,53 @@ def test_proposal_send_without_email_keeps_download(user, project, ai, monkeypat
     assert pdf.content.startswith(b"%PDF")
 
 
+def test_chosen_products_update_bom(user, project, ai):
+    wid = start(user, project)
+    run = approve_all(user, wid)
+    assert run["status"] == "completed", run
+    products = user.get(f"/api/v1/projects/{project['id']}/products").json()["items"]
+    assert products
+    chosen = products[0]["id"]
+    response = user.put(
+        f"/api/v1/projects/{project['id']}/products/selection",
+        json={"product_ids": [chosen]},
+    )
+    assert response.status_code == 200, response.text
+    selected = [item for item in response.json()["items"] if item["selected"]]
+    assert [item["id"] for item in selected] == [chosen]
+    bom = user.get(f"/api/v1/projects/{project['id']}/bom").json()["items"]
+    assert any(item["product"] == products[0]["product_name"] for item in bom)
+
+
+def test_proposal_customer_details_are_saved(user, project, ai):
+    wid = start(user, project)
+    run = approve_all(user, wid)
+    assert run["status"] == "completed", run
+    current = user.get(f"/api/v1/projects/{project['id']}/proposals").json()
+    response = user.put(
+        f"/api/v1/projects/{project['id']}/proposals",
+        json={
+            "title": current["proposal"]["title"],
+            "sections": current["current"]["sections"],
+            "settings": {
+                "include_diagrams": True,
+                "prepared_by": "Solutions team",
+                "customer_name": "Northwind Hospital",
+                "customer_contact": "Amina Saleh",
+                "customer_email": "amina@example.com",
+                "customer_phone": "+966500000000",
+            },
+            "base_version": current["proposal"]["current_version"],
+            "change_note": "Updated customer details before printing",
+        },
+    )
+    assert response.status_code == 200, response.text
+    saved = user.get(f"/api/v1/projects/{project['id']}/proposals").json()
+    assert saved["current"]["settings"]["customer_name"] == "Northwind Hospital"
+    assert saved["current"]["settings"]["customer_contact"] == "Amina Saleh"
+    assert user.get(f"/api/v1/projects/{project['id']}").json()["customer_name"] == "Northwind Hospital"
+
+
 def test_failure_and_resume(user, project, ai):
     ai.fail_agents.add("ArchitectureOutput")
     wid = start(user, project)

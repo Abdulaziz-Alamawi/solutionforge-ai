@@ -3,13 +3,16 @@
 import { useState } from "react";
 import { BookOpen, PackageSearch, Search } from "lucide-react";
 import { useProject } from "@/features/projects/project-context";
-import { useApi } from "@/hooks/use-api";
+import { refreshAll, useApi } from "@/hooks/use-api";
+import { put } from "@/services/api";
 import type { ProductsResponse, ResearchSource } from "@/types/deliverables";
 import { Card, Panel } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form";
 import { Alert, Badge, EmptyState, StatusBadge } from "@/components/ui/feedback";
 import { THead, Table, TBody, TD, TH, TR  } from "@/components/ui/table";
-import { Resource } from "@/components/shared/resource";
+import { ErrorState, Resource } from "@/components/shared/resource";
+import { useAction } from "@/components/shared/actions";
 import { BulletList, Disclosure, ExternalSource, TextBlock } from "@/components/shared/data-view";
 import { formatDate, humanize } from "@/lib/utils";
 
@@ -35,11 +38,22 @@ function SourceDetails({ source }: { source: ResearchSource }) {
 }
 
 export function ProductsTab() {
-  const { project } = useProject();
+  const { project, editable } = useProject();
   const query = useApi<ProductsResponse>(`/projects/${project.id}/products`);
   const [search, setSearch] = useState("");
   const [verification, setVerification] = useState("");
   const [compare, setCompare] = useState<string[]>([]);
+  const action = useAction();
+
+  async function toggleChoice(productId: string, selected: boolean) {
+    const current = (query.data?.items || []).filter((item) => item.selected).map((item) => item.id);
+    const product_ids = selected ? [...current, productId] : current.filter((id) => id !== productId);
+    const result = await action.run(
+      () => put(`/projects/${project.id}/products/selection`, { product_ids }),
+      selected ? "Product chosen for this case." : "Product removed from this case.",
+    );
+    if (result.ok) refreshAll();
+  }
 
   return (
     <Resource query={query}>
@@ -56,6 +70,12 @@ export function ProductsTab() {
           <div className="space-y-5">
             {data.limitations.length > 0 && (
               <Alert tone="warning" title="Research limitations"><BulletList items={data.limitations} /></Alert>
+            )}
+            <ErrorState error={action.error} />
+            {data.items.some((item) => item.selected) && (
+              <Alert title="Chosen products">
+                Bill of Materials will use the chosen products, quantities, and prices.
+              </Alert>
             )}
             {data.items.length === 0 ? (
               <Card>
@@ -89,6 +109,14 @@ export function ProductsTab() {
                           {product.verification_status !== "supported" && (
                             <Alert tone="warning">This recommendation is unverified. Confirm its details with official documentation.</Alert>
                           )}
+                          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                            <div><dt className="text-xs font-semibold text-slate-500 uppercase">Vendor</dt><dd className="mt-1">{product.vendor || "Not recorded"}</dd></div>
+                            <div><dt className="text-xs font-semibold text-slate-500 uppercase">Product name</dt><dd className="mt-1">{product.product_name}</dd></div>
+                            <div><dt className="text-xs font-semibold text-slate-500 uppercase">Model</dt><dd className="mt-1">{product.data.specifications?.find((spec) => /model/i.test(spec.name))?.value || product.product_name}</dd></div>
+                            <div><dt className="text-xs font-semibold text-slate-500 uppercase">Part number or SKU</dt><dd className="mt-1">{product.data.specifications?.find((spec) => /sku|part/i.test(spec.name))?.value || "Not recorded"}</dd></div>
+                            <div><dt className="text-xs font-semibold text-slate-500 uppercase">Alternatives</dt><dd className="mt-1">{product.data.reason || "Not recorded"}</dd></div>
+                            <div><dt className="text-xs font-semibold text-slate-500 uppercase">Price</dt><dd className="mt-1">{product.verification_status === "supported" ? "Official source when a price is recorded" : "Estimate, not an official quote"}</dd></div>
+                          </dl>
                           <div>
                             <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Recommendation</h3>
                             <TextBlock>{product.data.reason || "No reason recorded."}</TextBlock>
@@ -131,7 +159,17 @@ export function ProductsTab() {
                               </ul>
                             ) : <p className="text-sm text-amber-700">No supporting sources recorded.</p>}
                           </div>
-                          <label className="flex items-center gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                            <Button
+                              size="sm"
+                              variant={product.selected ? "outline" : "default"}
+                              disabled={!editable || action.pending}
+                              onClick={() => void toggleChoice(product.id, !product.selected)}
+                            >
+                              {product.selected ? "Chosen for this case" : "Choose this option"}
+                            </Button>
+                          </div>
+                          <label className="flex items-center gap-2 text-sm text-slate-700">
                             <input
                               type="checkbox"
                               className="accent-indigo-600"

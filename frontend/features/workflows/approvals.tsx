@@ -19,6 +19,7 @@ import { formatDate, projectUrl } from "@/lib/utils";
 const reviewTabs: Record<string, string> = {
   requirements: "requirements",
   architecture: "architecture",
+  products: "products",
   commercial: "bom",
   final_proposal: "proposal",
 };

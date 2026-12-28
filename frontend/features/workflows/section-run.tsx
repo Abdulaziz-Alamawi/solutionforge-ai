@@ -43,7 +43,7 @@ function InlineApproval({ approval }: { approval: Approval }) {
     }
     const result = await action.run(
       () => post(`/approvals/${approval.id}`, { status, comment: comment.trim() }),
-      status === "approved" ? "Approved. Work continues on this page." : "Review decision saved.",
+      status === "approved" ? "Approved. The next stage does not start until you choose it." : "Review decision saved.",
     );
     if (result.ok) refreshAll();
   }

@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAllProjects } from "@/hooks/use-projects";
 import { useApi } from "@/hooks/use-api";
 import type { Project } from "@/types/api";
-import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { PageHeader, Resource } from "@/components/shared/resource";
 import { ProjectProvider, useProject } from "./project-context";
@@ -17,30 +16,31 @@ import { ProposalTab } from "@/features/deliverables/proposal";
 import { ProposalSend } from "@/features/deliverables/proposal-send";
 import { SectionRun } from "@/features/workflows/section-run";
 import { SectionStart, type ModuleKind } from "./section-start";
-import { CaseContinue, CaseEmpty, CaseStepper } from "./case-flow";
+import { CaseContinue, CaseEmpty, CasePicker, CaseStepper } from "./case-flow";
+import { currentCase, rememberCase } from "@/lib/case";
 
 export type { ModuleKind };
 
 const modules: Record<ModuleKind, { title: string; description: string }> = {
   requirements: {
     title: "RFP Analysis",
-    description: "Upload or paste one customer RFP. The same case continues through architecture, products, costs, the proposal, and send.",
+    description: "Upload or paste one customer RFP. After the requirements are extracted, continue this same case.",
   },
   architecture: {
     title: "Solution Architect",
-    description: "Review the architecture for the current RFP case. Progress, results, and approval stay on this page.",
+    description: "Review the suggested server specifications and make any small edits before product research.",
   },
   products: {
     title: "Product Research",
-    description: "Review product recommendations for the current RFP case. Progress and results stay on this page.",
+    description: "Choose vendor options for this case, such as Dell, HPE, or Lenovo when they are recommended.",
   },
   bom: {
     title: "Bill of Materials",
-    description: "Review costs for the current RFP case. Progress, results, and approval stay on this page.",
+    description: "Review quantities and prices for the products chosen in this case.",
   },
   proposal: {
     title: "Proposals",
-    description: "Review, download, and send the proposal for the current RFP case.",
+    description: "Edit the customer details, print the proposal, and keep it saved here.",
   },
 };
 
@@ -50,26 +50,23 @@ export function ModulePage({ kind }: { kind: ModuleKind }) {
   const router = useRouter();
   const projects = useAllProjects(true);
   const requested = params.get("project");
+  const startingNew = params.get("new") === "1";
   const config = modules[kind];
-  const [startingNew, setStartingNew] = useState(false);
 
   return (
     <>
       <PageHeader title={config.title} description={config.description} />
       <Resource query={projects}>
         {(items) => {
-          const latest = items.find((project) => !project.archived_at) || items[0];
-          const selected = requested || (!startingNew ? latest?.id || "" : "");
+          const selected = startingNew ? "" : requested || "";
           return (
             <ModuleBody
               kind={kind}
               items={items}
               selected={selected}
               startingNew={startingNew}
-              onStartNew={() => setStartingNew(true)}
-              onCancelNew={() => setStartingNew(false)}
               onStarted={(projectId) => {
-                setStartingNew(false);
+                rememberCase(projectId);
                 router.replace(`${pathname}?project=${encodeURIComponent(projectId)}`, { scroll: false });
               }}
             />
@@ -85,16 +82,12 @@ function ModuleBody({
   items,
   selected,
   startingNew,
-  onStartNew,
-  onCancelNew,
   onStarted,
 }: {
   kind: ModuleKind;
   items: Project[];
   selected: string;
   startingNew: boolean;
-  onStartNew: () => void;
-  onCancelNew: () => void;
   onStarted: (projectId: string) => void;
 }) {
   const pathname = usePathname();
@@ -102,28 +95,35 @@ function ModuleBody({
   const params = useSearchParams();
 
   useEffect(() => {
-    if (!params.get("project") && selected && !startingNew) {
-      router.replace(`${pathname}?project=${encodeURIComponent(selected)}`, { scroll: false });
+    if (selected) rememberCase(selected);
+    if (!params.get("project") && !startingNew) {
+      const stored = currentCase();
+      if (stored) router.replace(`${pathname}?project=${encodeURIComponent(stored)}`, { scroll: false });
     }
   }, [params, pathname, router, selected, startingNew]);
 
-  if (kind !== "requirements" && (!selected || startingNew)) {
+  if (startingNew && kind === "requirements") {
     return (
       <div className="space-y-5">
         <CaseStepper kind={kind} />
-        <CaseEmpty kind={kind} />
+        <SectionStart kind="requirements" onStarted={onStarted} />
       </div>
     );
   }
 
-  if (!selected || startingNew) {
+  if (!selected) {
+    if (kind === "requirements" && !items.some((project) => !project.archived_at)) {
+      return (
+        <div className="space-y-5">
+          <CaseStepper kind={kind} />
+          <SectionStart kind="requirements" onStarted={onStarted} />
+        </div>
+      );
+    }
     return (
       <div className="space-y-5">
         <CaseStepper kind={kind} />
-        <SectionStart kind="requirements" projects={items} onStarted={onStarted} />
-        {startingNew && selected && (
-          <Button variant="outline" onClick={onCancelNew}>Back to current case</Button>
-        )}
+        {items.some((project) => !project.archived_at) ? <CasePicker kind={kind} projects={items} /> : <CaseEmpty kind={kind} />}
       </div>
     );
   }
@@ -131,11 +131,6 @@ function ModuleBody({
   return (
     <div className="space-y-5">
       <CaseStepper kind={kind} projectId={selected} />
-      {kind === "requirements" && (
-        <div className="flex justify-end">
-          <Button variant="outline" onClick={onStartNew}>Analyze another RFP</Button>
-        </div>
-      )}
       <SelectedProject key={selected} id={selected} kind={kind} />
     </div>
   );
@@ -162,7 +157,6 @@ function ModuleContent({ kind }: { kind: ModuleKind }) {
         <Alert tone="warning">{readOnlyReason}</Alert>
       )}
       <SectionRun />
-      <CaseContinue kind={kind} />
       {kind === "requirements" && <RequirementsTab includeAnalysis />}
       {kind === "architecture" && <ArchitectureTab />}
       {kind === "products" && <ProductsTab />}
@@ -173,6 +167,7 @@ function ModuleContent({ kind }: { kind: ModuleKind }) {
           <ProposalSend />
         </>
       )}
+      <CaseContinue kind={kind} />
     </div>
   );
 }

@@ -80,7 +80,7 @@ export function ProjectsPage() {
       <PageHeader
         title="Projects"
         description="Manage your technology projects and open their engineering workspaces."
-        actions={<Button asChild><Link href="/new-solution"><Plus /> New solution</Link></Button>}
+        actions={<Button asChild><Link href="/new-solution"><Plus /> New Project</Link></Button>}
       />
       <ErrorState error={domains.error} retry={domains.reload} />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -117,7 +117,7 @@ export function ProjectsPage() {
                   icon={FolderKanban}
                   title={search || domain ? "No matching projects" : archived ? "No archived projects" : "Create your first project"}
                   description={search || domain ? "Try a different search or domain." : archived ? "Projects you archive will appear here." : "Upload customer requirements and let specialist agents help engineer a complete solution."}
-                  action={!archived && !search && !domain ? <Button asChild><Link href="/new-solution"><Plus /> New solution</Link></Button> : undefined}
+                  action={!archived && !search && !domain ? <Button asChild><Link href="/new-solution"><Plus /> New Project</Link></Button> : undefined}
                 />
               </Card>
             );
