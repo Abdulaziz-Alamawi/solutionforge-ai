@@ -5,3 +5,14 @@
 *.pdf binary
 *.docx binary
 *.xlsx binary
+
+# GitHub language stats: count TypeScript and Python only.
+# These files stay in the repository and are still used by the app.
+*.css linguist-detectable=false
+*.js linguist-detectable=false
+*.mjs linguist-detectable=false
+*.cjs linguist-detectable=false
+*.mako linguist-detectable=false
+*.sh linguist-detectable=false
+Dockerfile linguist-detectable=false
+**/Dockerfile linguist-detectable=false
