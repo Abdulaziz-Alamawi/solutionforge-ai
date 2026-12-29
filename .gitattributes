@@ -6,13 +6,6 @@
 *.docx binary
 *.xlsx binary
 
-# GitHub language stats: count TypeScript and Python only.
-# These files stay in the repository and are still used by the app.
-*.css linguist-detectable=false
-*.js linguist-detectable=false
-*.mjs linguist-detectable=false
-*.cjs linguist-detectable=false
+# Hide the Alembic Mako template from GitHub language stats.
+# The template stays in the repository and migrations still use it.
 *.mako linguist-detectable=false
-*.sh linguist-detectable=false
-Dockerfile linguist-detectable=false
-**/Dockerfile linguist-detectable=false
